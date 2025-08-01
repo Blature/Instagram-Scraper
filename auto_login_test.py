@@ -37,7 +37,7 @@ def human_like_type(element, text):
     element.clear()
     for char in text:
         element.send_keys(char)
-        time.sleep(random.uniform(0.05, 0.15))
+        time.sleep(random.uniform(0.01, 0.03))
 
 def test_direct_login():
     """تست لاگین مستقیم"""
@@ -51,10 +51,10 @@ def test_direct_login():
         driver.get("https://www.instagram.com/accounts/login/")
         
         print("⏳ انتظار برای لود صفحه...")
-        time.sleep(5)
+        time.sleep(2)
         
         print("🔍 پیدا کردن فیلدهای لاگین...")
-        wait = WebDriverWait(driver, 15)
+        wait = WebDriverWait(driver, 8)
         
         # پیدا کردن فیلد نام کاربری
         username_field = wait.until(EC.presence_of_element_located((By.NAME, "username")))
@@ -67,11 +67,11 @@ def test_direct_login():
         # تایپ اطلاعات
         print("⌨️ تایپ نام کاربری...")
         human_like_type(username_field, USERNAME)
-        time.sleep(1)
+        time.sleep(0.3)
         
         print("🔐 تایپ رمز عبور...")
         human_like_type(password_field, PASSWORD)
-        time.sleep(1)
+        time.sleep(0.3)
         
         # پیدا کردن و کلیک دکمه ورود
         print("🔍 پیدا کردن دکمه ورود...")
@@ -84,7 +84,7 @@ def test_direct_login():
         
         # انتظار برای پردازش
         print("⏳ انتظار برای پردازش لاگین...")
-        time.sleep(10)
+        time.sleep(3)
         
         # بررسی نتیجه
         current_url = driver.current_url
@@ -97,7 +97,7 @@ def test_direct_login():
             if "challenge" in current_url or "two_factor" in current_url:
                 print("⚠️ نیاز به تأیید دو مرحله‌ای")
                 print("💡 لطفاً کد تأیید را وارد کنید...")
-                time.sleep(30)  # انتظار برای تأیید دستی
+                time.sleep(10)  # انتظار برای تأیید دستی
                 current_url = driver.current_url
                 print(f"🔍 URL بعد از تأیید: {current_url}")
             
@@ -105,7 +105,7 @@ def test_direct_login():
             print("\n🔗 تست رفتن به پست...")
             test_url = "https://www.instagram.com/p/DMusRt4AklD/"
             driver.get(test_url)
-            time.sleep(8)
+            time.sleep(3)
             
             print(f"🔍 URL پست: {driver.current_url}")
             
@@ -115,7 +115,7 @@ def test_direct_login():
                 
                 # اسکرول کمی پایین برای لود کامنت‌ها
                 driver.execute_script("window.scrollTo(0, 800);")
-                time.sleep(3)
+                time.sleep(1)
                 
                 # چندین سلکتور مختلف برای کامنت‌ها
                 comment_selectors = [
@@ -183,8 +183,8 @@ def test_direct_login():
             except:
                 pass
                 
-        print("\n⏳ انتظار 5 ثانیه قبل از بستن...")
-        time.sleep(5)
+        print("\n⏳ انتظار 2 ثانیه قبل از بستن...")
+        time.sleep(2)
         
     except Exception as e:
         print(f"❌ خطا: {e}")

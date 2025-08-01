@@ -59,8 +59,8 @@ class InstagramScraper:
             self.driver.get("https://www.instagram.com/accounts/login/")
             
             # انتظار برای لود شدن صفحه
-            wait = WebDriverWait(self.driver, 15)
-            time.sleep(3)
+            wait = WebDriverWait(self.driver, 8)
+            time.sleep(2)
             
             # پیدا کردن فیلد نام کاربری با روش‌های مختلف
             username_field = None
@@ -89,9 +89,9 @@ class InstagramScraper:
             
             # پاک کردن فیلد و وارد کردن نام کاربری
             username_field.clear()
-            time.sleep(1)
+            time.sleep(0.3)
             username_field.send_keys(USERNAME)
-            time.sleep(1)
+            time.sleep(0.3)
             
             # پیدا کردن فیلد رمز عبور
             password_field = None
@@ -117,9 +117,9 @@ class InstagramScraper:
             
             # پاک کردن فیلد و وارد کردن رمز عبور
             password_field.clear()
-            time.sleep(1)
+            time.sleep(0.3)
             password_field.send_keys(PASSWORD)
-            time.sleep(1)
+            time.sleep(0.3)
             
             # پیدا کردن و کلیک روی دکمه ورود
             login_button = None
@@ -147,7 +147,7 @@ class InstagramScraper:
             # کلیک روی دکمه ورود با روش‌های مختلف
             try:
                 # ابتدا تلاش با کلیک JavaScript
-                WebDriverWait(self.driver, 10).until(
+                WebDriverWait(self.driver, 3).until(
                     EC.element_to_be_clickable((By.XPATH, "//button[@type='submit']"))
                 )
                 self.driver.execute_script("arguments[0].click();", login_button)
@@ -161,7 +161,7 @@ class InstagramScraper:
                     try:
                         # تلاش با اسکرول به element و سپس کلیک
                         self.driver.execute_script("arguments[0].scrollIntoView(true);", login_button)
-                        time.sleep(1)
+                        time.sleep(0.3)
                         login_button.click()
                         print("🔄 در حال ورود... (اسکرول + کلیک)")
                     except Exception as e3:
@@ -174,7 +174,7 @@ class InstagramScraper:
                             return False
             
             # انتظار برای ورود و بررسی موفقیت
-            time.sleep(8)
+            time.sleep(6)
             
             # بررسی‌های مختلف برای تأیید ورود موفق
             current_url = self.driver.current_url
@@ -224,7 +224,7 @@ class InstagramScraper:
                 # اگر صفحه challenge است، منتظر می‌مانیم
                 if "challenge" in current_url or "two_factor" in current_url:
                     print("⚠️ نیاز به تأیید دو مرحله‌ای - لطفاً دستی تأیید کنید")
-                    time.sleep(20)  # زمان بیشتری برای تأیید دستی
+                    time.sleep(8)  # زمان بیشتر برای تأیید دستی
                     
                     # بررسی مجدد URL پس از تأیید
                     current_url = self.driver.current_url
@@ -234,27 +234,27 @@ class InstagramScraper:
                 # رد کردن پیام‌های اضافی (اگر وجود داشته باشد)
                 try:
                     # "Save Your Login Info" را رد کن
-                    not_now_button = WebDriverWait(self.driver, 5).until(
+                    not_now_button = WebDriverWait(self.driver, 2).until(
                         EC.element_to_be_clickable((By.XPATH, "//button[contains(text(), 'Not Now')]"))
                     )
                     not_now_button.click()
-                    time.sleep(2)
+                    time.sleep(0.5)
                 except:
                     pass
                 
                 try:
                     # "Turn on Notifications" را رد کن
-                    not_now_button = WebDriverWait(self.driver, 5).until(
+                    not_now_button = WebDriverWait(self.driver, 2).until(
                         EC.element_to_be_clickable((By.XPATH, "//button[contains(text(), 'Not Now')]"))
                     )
                     not_now_button.click()
-                    time.sleep(2)
+                    time.sleep(0.5)
                 except:
                     pass
                 
                 # رفتن به صفحه اصلی اینستاگرام
                 self.driver.get("https://www.instagram.com/")
-                time.sleep(3)
+                time.sleep(1)
                 
                 return True
             else:
@@ -266,7 +266,7 @@ class InstagramScraper:
                     
                 # انتظار اضافی برای موارد خاص
                 print("⏳ انتظار اضافی برای بررسی وضعیت...")
-                time.sleep(5)
+                time.sleep(2)
                 current_url = self.driver.current_url
                 if "accounts/login" not in current_url:
                     print("✅ ورود موفقیت‌آمیز (پس از انتظار اضافی)")
@@ -287,10 +287,10 @@ class InstagramScraper:
             self.driver.get(post_url)
             
             # انتظار برای لود شدن صفحه
-            time.sleep(5)
+            time.sleep(2)
             
             # انتظار برای لود شدن پست با چندین سلکتور
-            wait = WebDriverWait(self.driver, 20)
+            wait = WebDriverWait(self.driver, 8)
             
             # بررسی وجود پیام خطا ابتدا
             try:
@@ -395,7 +395,7 @@ class InstagramScraper:
         
         try:
             # ابتدا کمی منتظر می‌مانیم تا صفحه کاملاً لود شود
-            time.sleep(3)
+            time.sleep(1)
             
             # پیدا کردن بخش کامنت‌ها با سلکتورهای مختلف
             comment_section_selectors = [
@@ -504,7 +504,7 @@ class InstagramScraper:
                         print(f"⚠️ اسکرول {i+1}: به انتهای محتوا رسیدیم")
                         # تلاش برای کلیک روی دکمه‌های "Load more"
                         if self._try_click_load_more():
-                            time.sleep(2)  # انتظار برای لود محتوای جدید
+                            time.sleep(0.5)  # انتظار برای لود محتوای جدید
                         else:
                             # اگر دکمه‌ای پیدا نشد، اسکرول عمومی انجام می‌دهیم
                             self.driver.execute_script("window.scrollBy(0, 300);")
@@ -556,7 +556,7 @@ class InstagramScraper:
                     if button.is_displayed() and button.is_enabled():
                         # اسکرول به element قبل از کلیک
                         self.driver.execute_script("arguments[0].scrollIntoView(true);", button)
-                        time.sleep(0.5)
+                        time.sleep(0.2)
                         button.click()
                         print(f"🔄 کلیک روی دکمه: {selector}")
                         return True
@@ -574,7 +574,7 @@ class InstagramScraper:
             print("Waiting for comments to load...")
             
             # انتظار برای عناصر کامنت با WebDriverWait
-            wait = WebDriverWait(self.driver, 10)
+            wait = WebDriverWait(self.driver, 5)
             
             # سلکتورهای مختلف برای کامنت‌ها - بهبود یافته
             comment_selectors = [
