@@ -258,78 +258,91 @@ class InstagramScraper:
             return False
     
     def extract_comments(self):
-        """استخراج کامنت‌ها از HTML صفحه"""
+        """استخراج کامنت‌ها از صفحه"""
         print("📝 استخراج کامنت‌ها...")
         
         try:
-            # گرفتن HTML صفحه
-            page_source = self.driver.page_source
-            soup = BeautifulSoup(page_source, 'html.parser')
+            # انتظار برای لود شدن کامنت‌ها
+            print("Waiting for comments to load...")
             
-            # پیدا کردن کامنت‌ها با روش‌های مختلف
+            # انتظار برای عناصر کامنت با WebDriverWait
+            wait = WebDriverWait(self.driver, 10)
+            
+            # سلکتورهای مختلف برای کامنت‌ها
+            comment_selectors = [
+                "//div[@role='button']//span[contains(text(), ' ')]",
+                "//article//span[@dir='auto']",
+                "//ul//li//span[string-length(text()) > 5]",
+                "//div[contains(@class, 'comment')]//span",
+                "//span[contains(text(), ' ') and string-length(text()) > 5]"
+            ]
+            
             comments = []
             
-            # روش 1: پیدا کردن کامنت‌ها از طریق ساختار HTML
-            comment_elements = soup.find_all('div', {'role': 'button'})
-            
-            for element in comment_elements:
+            for selector in comment_selectors:
                 try:
-                    # پیدا کردن نام کاربری
-                    username_elem = element.find('a')
-                    if not username_elem:
-                        continue
+                    print(f"Trying selector: {selector}")
+                    comment_elements = self.driver.find_elements(By.XPATH, selector)
+                    print(f"Found {len(comment_elements)} elements")
                     
-                    username = username_elem.get_text(strip=True)
-                    
-                    # پیدا کردن متن کامنت
-                    comment_text = ""
-                    spans = element.find_all('span')
-                    for span in spans:
-                        text = span.get_text(strip=True)
-                        if text and text != username and len(text) > 1:
-                            comment_text = text
-                            break
-                    
-                    # پیدا کردن زمان
-                    time_elem = element.find('time')
-                    comment_time = ""
-                    if time_elem:
-                        comment_time = time_elem.get('datetime', '') or time_elem.get_text(strip=True)
-                    
-                    if username and comment_text:
-                        comments.append({
-                            'username': username,
-                            'comment': comment_text,
-                            'time': comment_time
-                        })
+                    if len(comment_elements) > 10:  # اگر کامنت‌های زیادی پیدا شد
+                        for element in comment_elements[:100]:  # محدود کردن به 100 کامنت اول
+                            try:
+                                comment_text = element.text.strip()
+                                
+                                # فیلتر کامنت‌های مناسب
+                                if (comment_text and 
+                                    len(comment_text) > 5 and 
+                                    not comment_text.startswith('http') and
+                                    ' ' in comment_text):
+                                    
+                                    # جستجو برای نام کاربری
+                                    username = "Unknown"
+                                    try:
+                                        # جستجو در parent elements برای username
+                                        parent = element.find_element(By.XPATH, "./ancestor::div[1]")
+                                        username_elem = parent.find_element(By.XPATH, ".//a[contains(@href, '/')]")
+                                        username = username_elem.text.strip()
+                                    except:
+                                        try:
+                                            # روش دیگر برای پیدا کردن username
+                                            username_elem = element.find_element(By.XPATH, "./preceding::a[contains(@href, '/')][1]")
+                                            username = username_elem.text.strip()
+                                        except:
+                                            pass
+                                    
+                                    # جستجو برای زمان
+                                    comment_time = "Unknown"
+                                    try:
+                                        time_elem = element.find_element(By.XPATH, "./ancestor::div[1]//time")
+                                        comment_time = time_elem.get_attribute('datetime') or time_elem.text
+                                    except:
+                                        pass
+                                    
+                                    comments.append({
+                                        'username': username,
+                                        'comment': comment_text,
+                                        'time': comment_time
+                                    })
+                                    
+                            except Exception as e:
+                                continue
                         
+                        if comments:
+                            break  # اگر کامنت پیدا شد، از حلقه خارج شو
+                            
                 except Exception as e:
+                    print(f"Error with selector {selector}: {e}")
                     continue
-            
-            # روش 2: استفاده از regex برای پیدا کردن کامنت‌ها
-            if len(comments) < 10:  # اگر کامنت کمی پیدا شد
-                print("🔍 استفاده از روش regex برای پیدا کردن کامنت‌های بیشتر...")
-                
-                # پیدا کردن کامنت‌ها با regex
-                comment_pattern = r'"username":"([^"]+)"[^}]*"text":"([^"]+)"'
-                regex_matches = re.findall(comment_pattern, page_source)
-                
-                for username, comment_text in regex_matches:
-                    if username and comment_text:
-                        comments.append({
-                            'username': username,
-                            'comment': comment_text,
-                            'time': ''
-                        })
             
             # حذف کامنت‌های تکراری
             unique_comments = []
-            seen = set()
+            seen_comments = set()
             
             for comment in comments:
-                key = f"{comment['username']}_{comment['comment']}"
-                if key not in seen:
-                    seen.add(key)
+                comment_key = f"{comment['username']}_{comment['comment'][:50]}"
+                if comment_key not in seen_comments:
+                    seen_comments.add(comment_key)
                     unique_comments.append(comment)
             
             self.comments_data = unique_comments
