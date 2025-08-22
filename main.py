@@ -21,7 +21,7 @@ from selenium.webdriver.chrome.service import Service
 from webdriver_manager.chrome import ChromeDriverManager
 from selenium.common.exceptions import TimeoutException, NoSuchElementException
 
-from config import USERNAME, PASSWORD, POST_URL, SCROLL_COUNT, SCROLL_DELAY, WAIT_TIME, HIDE_REPLIES, DROP_UNKNOWN_USERS, FILTER_TIME_TOKENS
+from config import USERNAME, PASSWORD, POST_URL, SCROLL_COUNT, SCROLL_DELAY, WAIT_TIME, HIDE_REPLIES, DROP_UNKNOWN_USERS, FILTER_TIME_TOKENS, SCROLL_UNTIL_END, MAX_SCROLL_LOOPS, NO_PROGRESS_LIMIT
 
 class InstagramScraper:
     def __init__(self):
@@ -416,7 +416,10 @@ class InstagramScraper:
     
     def scroll_comments(self):
         """Scroll to load comments inside the comments box only"""
-        print(f"📜 Starting comment scroll ({SCROLL_COUNT} times)...")
+        if SCROLL_UNTIL_END:
+            print("📜 Starting comment scroll until end (adaptive)...")
+        else:
+            print(f"📜 Starting comment scroll ({SCROLL_COUNT} times)...")
         
         try:
             # Give the DOM a moment to settle
@@ -486,6 +489,7 @@ class InstagramScraper:
                 self._collected_keys = set()
 
             def _collect_visible_batch():
+                added = 0
                 try:
                     items = self.driver.find_elements(By.XPATH, "//ul//li[.//time]")
                     for item in items[-80:]:  # only last 80 to keep it fast
@@ -537,8 +541,6 @@ class InstagramScraper:
                                 pass
 
                             if username and comment_text:
-                                self._ensure_filters_defined = True  # marker to avoid lint warnings
-                                self._collected_keys  # touch to ensure exists
                                 key = f"{username}|{comment_text}|{comment_time}"
                                 if key not in self._collected_keys:
                                     self._collected_keys.add(key)
@@ -548,13 +550,16 @@ class InstagramScraper:
                                         'time': comment_time,
                                         'is_reply': is_reply,
                                     })
+                                    added += 1
                         except Exception:
                             continue
                 except Exception:
                     pass
+                return added
 
             # Click helpers: expand replies / load more comments
             def _click_expand_buttons(max_clicks=5):
+                clicks = 0
                 try:
                     xpath = (
                         "(//span[contains(., 'View replies')]"
@@ -590,23 +595,37 @@ class InstagramScraper:
                                 except Exception:
                                     self.driver.execute_script("arguments[0].click();", btn)
                                 time.sleep(0.1)
+                                clicks += 1
                         except Exception:
                             continue
                 except Exception:
                     pass
+                return clicks
 
             print("🎯 Scrolling inside comments container...")
-            for i in range(SCROLL_COUNT):
+            # Adaptive loop control
+            i = 0
+            no_progress = 0
+            max_loops = MAX_SCROLL_LOOPS if SCROLL_UNTIL_END else SCROLL_COUNT
+            while True:
                 try:
-                    # If we have a scrollable container, scroll it directly
+                    progress = False
+                    # If we have a scrollable container, scroll it directly and check movement
+                    prev_top = prev_height = None
                     if scrollable_section:
-                        self.driver.execute_script(
-                            "arguments[0].scrollTop = arguments[0].scrollTop + 600;",
-                            scrollable_section,
-                        )
+                        try:
+                            prev_top, prev_height = self.driver.execute_script(
+                                "return [arguments[0].scrollTop, arguments[0].scrollHeight];",
+                                scrollable_section,
+                            )
+                            self.driver.execute_script(
+                                "arguments[0].scrollTop = arguments[0].scrollTop + 600;",
+                                scrollable_section,
+                            )
+                        except Exception:
+                            prev_top = prev_height = None
 
                     # Always bring the last-known comment-ish element into view
-                    last_elem = None
                     last_candidates = []
                     for selector in marker_selectors:
                         try:
@@ -626,15 +645,46 @@ class InstagramScraper:
                             pass
 
                     # Try clicking expand buttons to load hidden threads/comments
-                    _click_expand_buttons(max_clicks=6)
+                    clicks = _click_expand_buttons(max_clicks=6)
 
                     # Collect currently visible batch to avoid virtualization loss
-                    _collect_visible_batch()
+                    added = _collect_visible_batch()
+
+                    # Check scroll metrics after actions
+                    if scrollable_section and prev_top is not None:
+                        try:
+                            now_top, now_h = self.driver.execute_script(
+                                "return [arguments[0].scrollTop, arguments[0].scrollHeight];",
+                                scrollable_section,
+                            )
+                            if (now_top is not None and prev_top is not None and now_top > prev_top) or (now_h is not None and prev_height is not None and now_h > prev_height):
+                                progress = True
+                        except Exception:
+                            pass
+
+                    if clicks > 0 or added > 0:
+                        progress = True
 
                     time.sleep(SCROLL_DELAY)
-                    print(f"📜 Comments scroll {i+1}/{SCROLL_COUNT}")
+                    i += 1
+                    if SCROLL_UNTIL_END:
+                        if not progress:
+                            no_progress += 1
+                        else:
+                            no_progress = 0
+                        print(f"📜 Comments scroll {i} (progress: {'yes' if progress else 'no'}, np={no_progress}/{NO_PROGRESS_LIMIT})")
+                        if no_progress >= NO_PROGRESS_LIMIT:
+                            print("🛑 No further progress detected. Stopping scroll.")
+                            break
+                        if i >= max_loops:
+                            print("⛔ Reached safety max loops. Stopping scroll.")
+                            break
+                    else:
+                        print(f"📜 Comments scroll {i}/{SCROLL_COUNT}")
+                        if i >= max_loops:
+                            break
                 except Exception as e:
-                    print(f"⚠️ Error on scroll {i+1}: {e}")
+                    print(f"⚠️ Error on scroll {i}: {e}")
                     time.sleep(SCROLL_DELAY)
 
             print("✅ Comments scrolling finished")
