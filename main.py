@@ -900,12 +900,15 @@ class InstagramScraper:
         
         try:
             # ایجاد پوشه output اگر وجود ندارد
-            os.makedirs('output', exist_ok=True)
+            # مسیر پوشه خروجی را نسبت به مسیر فایل اسکریپت تنظیم می‌کنیم
+            base_dir = os.path.dirname(os.path.abspath(__file__))
+            output_dir = os.path.join(base_dir, 'output')
+            os.makedirs(output_dir, exist_ok=True)
             
             # تولید نام فایل
             if not filename:
                 timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-                filename = f"output/instagram_comments_{timestamp}.xlsx"
+                filename = os.path.join(output_dir, f"instagram_comments_{timestamp}.xlsx")
             
             # تبدیل به DataFrame
             df = pd.DataFrame(self.comments_data)
@@ -925,11 +928,14 @@ class InstagramScraper:
     def save_html(self, filename=None):
         """ذخیره HTML صفحه برای بررسی بیشتر"""
         try:
-            os.makedirs('output', exist_ok=True)
+            # مسیر پوشه خروجی را نسبت به مسیر فایل اسکریپت تنظیم می‌کنیم
+            base_dir = os.path.dirname(os.path.abspath(__file__))
+            output_dir = os.path.join(base_dir, 'output')
+            os.makedirs(output_dir, exist_ok=True)
             
             if not filename:
                 timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-                filename = f"output/instagram_post_{timestamp}.html"
+                filename = os.path.join(output_dir, f"instagram_post_{timestamp}.html")
             
             with open(filename, 'w', encoding='utf-8') as f:
                 f.write(self.driver.page_source)

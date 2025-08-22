@@ -184,10 +184,13 @@ def save_to_excel(rows, filename=None):
     if not rows:
         print("No comments to save.")
         return None
-    os.makedirs("output", exist_ok=True)
+    # Use output directory relative to this script file
+    script_dir = os.path.dirname(os.path.abspath(__file__))
+    output_dir = os.path.join(script_dir, "output")
+    os.makedirs(output_dir, exist_ok=True)
     if not filename:
         ts = datetime.now().strftime("%Y%m%d_%H%M%S")
-        filename = f"output/youtube_comments_{ts}.xlsx"
+        filename = os.path.join(output_dir, f"youtube_comments_{ts}.xlsx")
     df = pd.DataFrame(rows)
     # Ensure column order: user comment time
     df = df[["username", "comment", "time"]]
