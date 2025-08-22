@@ -480,6 +480,109 @@ class InstagramScraper:
                 except Exception as e:
                     print(f"⚠️ Error locating scrollable container: {e}")
 
+            # Prepare incremental collection to avoid losing virtualized items
+            if not hasattr(self, "_collected_from_scroll"):
+                self._collected_from_scroll = []
+                self._collected_keys = set()
+
+            def _collect_visible_batch():
+                try:
+                    items = self.driver.find_elements(By.XPATH, "//ul//li[.//time]")
+                    for item in items[-80:]:  # only last 80 to keep it fast
+                        try:
+                            # username
+                            username = "Unknown"
+                            try:
+                                u_elems = item.find_elements(By.XPATH, ".//a[contains(@href, '/') and not(contains(@href, '/p/')) and not(contains(@href, '/explore')) and not(contains(@href, '/liked_by/'))]")
+                                if u_elems:
+                                    username = (u_elems[0].text or "").strip() or username
+                            except Exception:
+                                pass
+
+                            # comment text
+                            comment_text = ""
+                            try:
+                                spans = item.find_elements(By.XPATH, ".//span[@dir='auto']")
+                                for sp in spans:
+                                    t = (sp.text or "").strip()
+                                    if not t:
+                                        continue
+                                    low = t.lower()
+                                    if low in ("reply", "see translation"):
+                                        continue
+                                    if low.endswith(" like") or low.endswith(" likes"):
+                                        continue
+                                    if username and t == username:
+                                        continue
+                                    comment_text = t
+                                    break
+                            except Exception:
+                                pass
+
+                            # time
+                            comment_time = ""
+                            try:
+                                time_el = item.find_element(By.XPATH, ".//time")
+                                comment_time = time_el.get_attribute("datetime") or time_el.get_attribute("title") or (time_el.text or "")
+                            except Exception:
+                                pass
+
+                            if username and comment_text:
+                                key = f"{username}|{comment_text}|{comment_time}"
+                                if key not in self._collected_keys:
+                                    self._collected_keys.add(key)
+                                    self._collected_from_scroll.append({
+                                        'username': username,
+                                        'comment': comment_text,
+                                        'time': comment_time,
+                                    })
+                        except Exception:
+                            continue
+                except Exception:
+                    pass
+
+            # Click helpers: expand replies / load more comments
+            def _click_expand_buttons(max_clicks=5):
+                try:
+                    xpath = (
+                        "(//span[contains(., 'View replies')]"
+                        " | //span[contains(., 'View more replies')]"
+                        " | //span[contains(., 'View all') and contains(., 'repl')]"
+                        " | //span[contains(., 'View more comments')]"
+                        " | //span[contains(., 'See more comments')]"
+                        " | //span[contains(., 'Load more comments')]"
+                        " | //span[contains(., 'View previous comments')])"
+                    )
+                    spans = self.driver.find_elements(By.XPATH, xpath)
+                    # Prefer the last ones (near the bottom)
+                    for sp in spans[-max_clicks:]:
+                        try:
+                            label = (sp.text or "").strip().lower()
+                            if not label or label.startswith("hide"):
+                                continue
+                            btn = None
+                            try:
+                                btn = sp.find_element(By.XPATH, "./ancestor::button[1]")
+                            except Exception:
+                                try:
+                                    btn = sp.find_element(By.XPATH, "./ancestor-or-self::*[@role='button'][1]")
+                                except Exception:
+                                    try:
+                                        btn = sp
+                                    except Exception:
+                                        pass
+                            if btn is not None:
+                                self.driver.execute_script("arguments[0].scrollIntoView({block: 'center'});", btn)
+                                try:
+                                    btn.click()
+                                except Exception:
+                                    self.driver.execute_script("arguments[0].click();", btn)
+                                time.sleep(0.1)
+                        except Exception:
+                            continue
+                except Exception:
+                    pass
+
             print("🎯 Scrolling inside comments container...")
             for i in range(SCROLL_COUNT):
                 try:
@@ -491,14 +594,12 @@ class InstagramScraper:
                         )
 
                     # Always bring the last-known comment-ish element into view
-                    # This triggers scrolling of the nearest scrollable ancestor (i.e., the comments box)
                     last_elem = None
                     last_candidates = []
                     for selector in marker_selectors:
                         try:
                             found = self.driver.find_elements(By.XPATH, selector)
                             if found:
-                                # Append only a few of the last ones to keep it light
                                 last_candidates.extend(found[-5:])
                         except Exception:
                             pass
@@ -511,6 +612,12 @@ class InstagramScraper:
                             )
                         except Exception:
                             pass
+
+                    # Try clicking expand buttons to load hidden threads/comments
+                    _click_expand_buttons(max_clicks=6)
+
+                    # Collect currently visible batch to avoid virtualization loss
+                    _collect_visible_batch()
 
                     time.sleep(SCROLL_DELAY)
                     print(f"📜 Comments scroll {i+1}/{SCROLL_COUNT}")
@@ -542,57 +649,87 @@ class InstagramScraper:
                 "//div[contains(@class, 'comment')]//span"
             ]
             comments = []
+            # Prefer comments accumulated during scrolling to avoid virtualization loss
+            try:
+                pre_collected = getattr(self, "_collected_from_scroll", None)
+                if pre_collected:
+                    print(f"📦 Using {len(pre_collected)} pre-collected comments from scrolling (pre-merge)")
+                    for c in pre_collected:
+                        try:
+                            username = (c.get('username') or '').strip() or 'Unknown'
+                            comment_text = (c.get('comment') or '').strip()
+                            comment_time = (c.get('time') or '').strip()
+                            if username and comment_text:
+                                comments.append({'username': username, 'comment': comment_text, 'time': comment_time})
+                        except Exception:
+                            continue
+            except Exception:
+                pass
             for selector in comment_selectors:
                 try:
                     comment_elements = self.driver.find_elements(By.XPATH, selector)
-                    if len(comment_elements) > 10:
-                        for element in comment_elements[:500]:
-                            try:
-                                comment_text = element.text.strip()
-                                if (comment_text and len(comment_text) > 2 and not comment_text.lower().startswith('http') and not comment_text.endswith(' likes') and not comment_text.endswith(' like') and comment_text not in ("Reply",) and ' ' in comment_text and comment_text != 'See translation'):
-                                    username = "Unknown"
-                                    try:
-                                        username_elem = element.find_element(By.XPATH, "./ancestor::div[1]//a[contains(@href, '/') and not(contains(@href, '/p/'))]")
-                                        username = username_elem.text.strip() or username
-                                    except Exception:
-                                        try:
-                                            username_elem = element.find_element(By.XPATH, "./preceding::a[contains(@href, '/') and not(contains(@href, '/p/'))][1]")
-                                            username = username_elem.text.strip() or username
-                                        except Exception:
-                                            pass
-                                    comment_time = "Unknown"
-                                    for time_selector in ("./ancestor::div[1]//time", "./ancestor::li[1]//time", "./following::time[1]", "./preceding::time[1]"):
-                                        try:
-                                            time_elem = element.find_element(By.XPATH, time_selector)
-                                            comment_time = time_elem.get_attribute('datetime') or time_elem.get_attribute('title') or time_elem.text or comment_time
-                                            if comment_time and comment_time != "Unknown":
-                                                break
-                                        except Exception:
-                                            continue
-                                    if comment_time == "Unknown":
-                                        continue
-                                    comments.append({'username': username, 'comment': comment_text, 'time': comment_time})
-                            except Exception:
+                    for element in comment_elements[:2000]:
+                        try:
+                            comment_text = (element.text or "").strip()
+                            if not comment_text:
                                 continue
-                        if comments:
-                            break
+                            low = comment_text.lower()
+                            if low in ("reply", "see translation"):
+                                continue
+                            if low.endswith(' like') or low.endswith(' likes'):
+                                continue
+                            if low.startswith('http'):
+                                continue
+
+                            # Find username near this comment
+                            username = "Unknown"
+                            try:
+                                username_elem = element.find_element(By.XPATH, "./ancestor::div[1]//a[contains(@href, '/') and not(contains(@href, '/p/'))]")
+                                username = (username_elem.text or "").strip() or username
+                            except Exception:
+                                try:
+                                    username_elem = element.find_element(By.XPATH, "./preceding::a[contains(@href, '/') and not(contains(@href, '/p/'))][1]")
+                                    username = (username_elem.text or "").strip() or username
+                                except Exception:
+                                    pass
+
+                            # Find time near this comment (optional)
+                            comment_time = ""
+                            for time_selector in ("./ancestor::div[1]//time", "./ancestor::li[1]//time", "./following::time[1]", "./preceding::time[1]"):
+                                try:
+                                    time_elem = element.find_element(By.XPATH, time_selector)
+                                    comment_time = time_elem.get_attribute('datetime') or time_elem.get_attribute('title') or (time_elem.text or "")
+                                    if comment_time:
+                                        break
+                                except Exception:
+                                    continue
+
+                            # Skip if text equals username (header labels)
+                            if username and comment_text == username:
+                                continue
+
+                            comments.append({'username': username, 'comment': comment_text, 'time': comment_time})
+                        except Exception:
+                            continue
+                    # Do NOT break; keep gathering across selectors to maximize coverage
                 except Exception:
                     continue
 
-            # اگر با Selenium چیزی پیدا نشد، از BeautifulSoup استفاده می‌کنیم
+            # Fallback to BeautifulSoup only if Selenium found nothing at all
             if not comments:
                 print("🔁 Using fallback method (BeautifulSoup)")
                 page_html = self.driver.page_source
                 comments = self._parse_comments_from_html(page_html)
 
-            # حذف تکراری‌ها
+            # Deduplicate (allow missing time)
             unique_comments = []
             seen = set()
             for c in comments:
-                key = f"{c.get('username','')}_{c.get('comment','')[:80]}_{c.get('time','')}"
+                key = f"{c.get('username','')}|{c.get('comment','')}|{c.get('time','')}"
                 if key not in seen and c.get('username') and c.get('comment'):
                     seen.add(key)
                     unique_comments.append(c)
+
             self.comments_data = unique_comments
             print(f"✅ Extracted {len(unique_comments)} comments")
             return len(unique_comments) > 0
