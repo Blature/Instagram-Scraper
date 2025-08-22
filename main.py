@@ -825,6 +825,20 @@ class InstagramScraper:
                     seen.add(key)
                     unique_comments.append(c)
 
+            # Final cleanup: drop rows where comment is 'Hide all replies' or similar
+            try:
+                filtered = []
+                for c in unique_comments:
+                    t = (c.get('comment') or '').strip().lower()
+                    if not t:
+                        continue
+                    if t == 'hide all replies' or re.fullmatch(r'hide\s+.*\brepl(?:y|ies)\b', t):
+                        continue
+                    filtered.append(c)
+                unique_comments = filtered
+            except Exception:
+                pass
+
             self.comments_data = unique_comments
             print(f"✅ Extracted {len(unique_comments)} comments")
             return len(unique_comments) > 0
