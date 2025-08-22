@@ -21,7 +21,7 @@ from selenium.webdriver.chrome.service import Service
 from webdriver_manager.chrome import ChromeDriverManager
 from selenium.common.exceptions import TimeoutException, NoSuchElementException
 
-from config import USERNAME, PASSWORD, POST_URL, SCROLL_COUNT, SCROLL_DELAY, WAIT_TIME
+from config import USERNAME, PASSWORD, POST_URL, SCROLL_COUNT, SCROLL_DELAY, WAIT_TIME, HIDE_REPLIES, DROP_UNKNOWN_USERS, FILTER_TIME_TOKENS
 
 class InstagramScraper:
     def __init__(self):
@@ -527,7 +527,18 @@ class InstagramScraper:
                             except Exception:
                                 pass
 
+                            # reply detection (nested li)
+                            is_reply = False
+                            try:
+                                if HIDE_REPLIES:
+                                    parent_li_anc = item.find_elements(By.XPATH, "./ancestor::li[1]")
+                                    is_reply = len(parent_li_anc) > 0
+                            except Exception:
+                                pass
+
                             if username and comment_text:
+                                self._ensure_filters_defined = True  # marker to avoid lint warnings
+                                self._collected_keys  # touch to ensure exists
                                 key = f"{username}|{comment_text}|{comment_time}"
                                 if key not in self._collected_keys:
                                     self._collected_keys.add(key)
@@ -535,6 +546,7 @@ class InstagramScraper:
                                         'username': username,
                                         'comment': comment_text,
                                         'time': comment_time,
+                                        'is_reply': is_reply,
                                     })
                         except Exception:
                             continue
@@ -648,6 +660,16 @@ class InstagramScraper:
                 "//span[@dir='auto'][contains(text(), ' ')]",
                 "//div[contains(@class, 'comment')]//span"
             ]
+            # helper: detect time-like tokens mistakenly captured as comments (e.g., 3w, 2d, 5h)
+            def _is_time_token(t: str) -> bool:
+                try:
+                    tt = (t or '').strip().lower()
+                    if not tt:
+                        return False
+                    return bool(re.fullmatch(r"\d+\s*[smhdwy]", tt)) or bool(re.fullmatch(r"\d+\s*(seconds?|minutes?|hours?|days?|weeks?|years?)", tt))
+                except Exception:
+                    return False
+
             comments = []
             # Prefer comments accumulated during scrolling to avoid virtualization loss
             try:
@@ -659,6 +681,13 @@ class InstagramScraper:
                             username = (c.get('username') or '').strip() or 'Unknown'
                             comment_text = (c.get('comment') or '').strip()
                             comment_time = (c.get('time') or '').strip()
+                            is_reply = bool(c.get('is_reply'))
+                            if DROP_UNKNOWN_USERS and username == 'Unknown':
+                                continue
+                            if FILTER_TIME_TOKENS and _is_time_token(comment_text):
+                                continue
+                            if HIDE_REPLIES and is_reply:
+                                continue
                             if username and comment_text:
                                 comments.append({'username': username, 'comment': comment_text, 'time': comment_time})
                         except Exception:
@@ -679,6 +708,8 @@ class InstagramScraper:
                             if low.endswith(' like') or low.endswith(' likes'):
                                 continue
                             if low.startswith('http'):
+                                continue
+                            if FILTER_TIME_TOKENS and _is_time_token(comment_text):
                                 continue
 
                             # Find username near this comment
@@ -707,6 +738,20 @@ class InstagramScraper:
                             # Skip if text equals username (header labels)
                             if username and comment_text == username:
                                 continue
+
+                            # Drop Unknown users if configured
+                            if DROP_UNKNOWN_USERS and username == 'Unknown':
+                                continue
+
+                            # Hide replies if configured (detect nested li)
+                            if HIDE_REPLIES:
+                                try:
+                                    li_el = element.find_element(By.XPATH, "./ancestor::li[1]")
+                                    if li_el and li_el.find_elements(By.XPATH, "./ancestor::li[1]"):
+                                        # if the li has a li ancestor, it's a reply
+                                        continue
+                                except Exception:
+                                    pass
 
                             comments.append({'username': username, 'comment': comment_text, 'time': comment_time})
                         except Exception:
