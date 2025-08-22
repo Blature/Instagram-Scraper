@@ -1,3 +1,5 @@
+import os
+
 # Instagram login credentials
 USERNAME = "ho3yn.golchin"
 PASSWORD = "h09167750275"
@@ -19,3 +21,10 @@ FILTER_TIME_TOKENS = True  # Exclude stray time tokens like "3w", "2d" misread a
 SCROLL_UNTIL_END = True    # If True, scroll until no further progress is detected
 MAX_SCROLL_LOOPS = 800     # Safety cap to prevent infinite loops
 NO_PROGRESS_LIMIT = 5      # Stop after this many consecutive loops with no progress
+
+# YouTube API settings (no secrets in code)
+YT_API_KEY = os.getenv("YT_API_KEY", "")
+# Default sample video URL can be overridden in env via YT_VIDEO_URL if needed
+YT_VIDEO_URL = os.getenv("YT_VIDEO_URL", "https://www.youtube.com/watch?v=pe_ejTiIcSs&ab_channel=MrBeast")
+YT_INCLUDE_REPLIES = True  # Collect both top-level comments and replies
+YT_PAGE_SIZE = 100         # Max page size for YouTube API (up to 100)
