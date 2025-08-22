@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+﻿#!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 
 import os
@@ -29,8 +29,7 @@ class InstagramScraper:
         self.comments_data = []
         
     def setup_driver(self):
-        """تنظیم و راه‌اندازی Chrome WebDriver"""
-        print("🔧 راه‌اندازی Chrome WebDriver...")
+        print("Setting up Chrome WebDriver...")
         
         chrome_options = Options()
         chrome_options.add_argument("--no-sandbox")
@@ -40,19 +39,46 @@ class InstagramScraper:
         chrome_options.add_experimental_option('useAutomationExtension', False)
         chrome_options.add_argument("--user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
         
+        # First attempt: use Selenium Manager locally (more secure in Windows)
+        try:
+            self.driver = webdriver.Chrome(options=chrome_options)
+            self.driver.execute_script("Object.defineProperty(navigator, 'webdriver', {get: () => undefined})")
+            print("Chrome WebDriver initialized via Selenium Manager ✅")
+            return True
+        except Exception as e_primary:
+            print(f"First attempt with Selenium Manager failed: {e_primary}")
+        
+        # Second attempt: use webdriver-manager for download of driver
         try:
             service = Service(ChromeDriverManager().install())
             self.driver = webdriver.Chrome(service=service, options=chrome_options)
             self.driver.execute_script("Object.defineProperty(navigator, 'webdriver', {get: () => undefined})")
-            print("✅ Chrome WebDriver راه‌اندازی شد")
+            print("Chrome WebDriver initialized via webdriver-manager ✅")
+            return True
+        except Exception as e_manager:
+            print(f"Second attempt with webdriver-manager failed: {e_manager}")
+        
+        # Third (optional): use Edge as fallback for Chrome
+        try:
+            from selenium.webdriver.edge.options import Options as EdgeOptions
+            from selenium.webdriver.edge.service import Service as EdgeService
+            from webdriver_manager.microsoft import EdgeChromiumDriverManager
+            edge_options = EdgeOptions()
+            edge_options.add_argument("--no-sandbox")
+            edge_options.add_argument("--disable-dev-shm-usage")
+            edge_options.add_argument("--disable-blink-features=AutomationControlled")
+            edge_options.add_argument("--user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
+            edge_service = EdgeService(EdgeChromiumDriverManager().install())
+            self.driver = webdriver.Edge(service=edge_service, options=edge_options)
+            self.driver.execute_script("Object.defineProperty(navigator, 'webdriver', {get: () => undefined})")
+            print("Edge WebDriver initialized as fallback ✅")
             return True
         except Exception as e:
-            print(f"❌ خطا در راه‌اندازی WebDriver: {str(e)}")
+            print(f"Failed to initialize WebDriver: {str(e)}")
             return False
     
     def login(self):
-        """لاگین به اینستاگرام"""
-        print("🔐 شروع فرآیند لاگین...")
+        print("🔐 Starting login process...")
         
         try:
             # رفتن به صفحه لاگین
@@ -78,13 +104,13 @@ class InstagramScraper:
                     username_field = wait.until(
                         EC.element_to_be_clickable((selector_type, selector_value))
                     )
-                    print(f"✅ فیلد نام کاربری پیدا شد با: {selector_value}")
+                    print(f"✅ Username field found via: {selector_value}")
                     break
                 except:
                     continue
             
             if not username_field:
-                print("❌ فیلد نام کاربری پیدا نشد")
+                print("❌ Username field not found")
                 return False
             
             # پاک کردن فیلد و وارد کردن نام کاربری
@@ -106,13 +132,13 @@ class InstagramScraper:
             for selector_type, selector_value in password_selectors:
                 try:
                     password_field = self.driver.find_element(selector_type, selector_value)
-                    print(f"✅ فیلد رمز عبور پیدا شد با: {selector_value}")
+                    print(f"✅ Password field found via: {selector_value}")
                     break
                 except:
                     continue
             
             if not password_field:
-                print("❌ فیلد رمز عبور پیدا نشد")
+                print("❌ Password field not found")
                 return False
             
             # پاک کردن فیلد و وارد کردن رمز عبور
@@ -135,13 +161,13 @@ class InstagramScraper:
             for selector_type, selector_value in login_selectors:
                 try:
                     login_button = self.driver.find_element(selector_type, selector_value)
-                    print(f"✅ دکمه ورود پیدا شد با: {selector_value}")
+                    print(f"✅ Login button found via: {selector_value}")
                     break
                 except:
                     continue
             
             if not login_button:
-                print("❌ دکمه ورود پیدا نشد")
+                print("❌ Login button not found")
                 return False
             
             # کلیک روی دکمه ورود با روش‌های مختلف
@@ -151,36 +177,36 @@ class InstagramScraper:
                     EC.element_to_be_clickable((By.XPATH, "//button[@type='submit']"))
                 )
                 self.driver.execute_script("arguments[0].click();", login_button)
-                print("🔄 در حال ورود... (کلیک JavaScript)")
+                print("🔄 Logging in... (JavaScript click)")
             except Exception as e1:
                 try:
                     # اگر کلیک معمولی کار نکرد، از JavaScript استفاده می‌کنیم
                     self.driver.execute_script("arguments[0].click();", login_button)
-                    print("🔄 در حال ورود... (کلیک JavaScript)")
+                    print("🔄 Logging in... (JavaScript click)")
                 except Exception as e2:
                     try:
                         # تلاش با اسکرول به element و سپس کلیک
                         self.driver.execute_script("arguments[0].scrollIntoView(true);", login_button)
                         time.sleep(0.3)
                         login_button.click()
-                        print("🔄 در حال ورود... (اسکرول + کلیک)")
+                        print("🔄 Logging in... (scroll + click)")
                     except Exception as e3:
                         try:
                             # تلاش با فشردن Enter روی فیلد رمز عبور
                             password_field.send_keys(Keys.RETURN)
-                            print("🔄 در حال ورود... (Enter key)")
+                            print("🔄 Logging in... (Enter key)")
                         except Exception as e4:
-                            print(f"❌ همه روش‌های کلیک ناموفق: {e4}")
+                            print(f"❌ All click methods failed: {e4}")
                             return False
             
             # انتظار برای ورود و بررسی موفقیت
-            time.sleep(6)
+            time.sleep(15)
             
             # بررسی‌های مختلف برای تأیید ورود موفق
             current_url = self.driver.current_url
             page_source = self.driver.page_source.lower()
             
-            print(f"🔍 URL فعلی: {current_url}")
+            print(f"🔍 Current URL: {current_url}")
             
             # علائم ورود موفق
             success_indicators = [
@@ -214,22 +240,22 @@ class InstagramScraper:
             has_error = any(error_msg in page_source for error_msg in error_messages)
             
             if any(failure_indicators) or (has_error and "accounts/login" in current_url):
-                print("❌ ورود ناموفق - اطلاعات ورود اشتباه است یا حساب مسدود شده")
-                print("💡 ممکن است نیاز به تأیید دو مرحله‌ای یا حل کپچا باشد")
+                print("❌ Login failed - incorrect credentials or account blocked")
+                print("💡 Two-factor verification or CAPTCHA may be required")
                 return False
             
             if any(success_indicators):
-                print("✅ ورود موفقیت‌آمیز بود")
+                print("✅ Login successful")
                 
                 # اگر صفحه challenge است، منتظر می‌مانیم
                 if "challenge" in current_url or "two_factor" in current_url:
-                    print("⚠️ نیاز به تأیید دو مرحله‌ای - لطفاً دستی تأیید کنید")
+                    print("⚠️ Two-factor verification required - please verify manually")
                     time.sleep(8)  # زمان بیشتر برای تأیید دستی
                     
                     # بررسی مجدد URL پس از تأیید
                     current_url = self.driver.current_url
                     if "challenge" in current_url or "two_factor" in current_url:
-                        print("⚠️ هنوز در صفحه تأیید هستید - ادامه می‌دهیم")
+                        print("⚠️ Still on verification page - continuing")
                 
                 # رد کردن پیام‌های اضافی (اگر وجود داشته باشد)
                 try:
@@ -258,29 +284,28 @@ class InstagramScraper:
                 
                 return True
             else:
-                print(f"⚠️ وضعیت نامشخص - URL فعلی: {current_url}")
+                print(f"⚠️ Unknown status - Current URL: {current_url}")
                 # اگر در صفحه لاگین نیستیم، احتمالاً ورود موفق بوده
                 if "accounts/login" not in current_url:
-                    print("✅ ورود احتمالاً موفقیت‌آمیز (خارج از صفحه لاگین)")
+                    print("✅ Login likely successful (left the login page)")
                     return True
                     
                 # انتظار اضافی برای موارد خاص
-                print("⏳ انتظار اضافی برای بررسی وضعیت...")
+                print("⏳ Extra wait to re-check status...")
                 time.sleep(2)
                 current_url = self.driver.current_url
                 if "accounts/login" not in current_url:
-                    print("✅ ورود موفقیت‌آمیز (پس از انتظار اضافی)")
+                    print("✅ Login successful (after extra wait)")
                     return True
                     
                 return False
                 
         except Exception as e:
-            print(f"❌ خطا در فرآیند لاگین: {str(e)}")
+            print(f"❌ Error during login process: {str(e)}")
             return False
     
     def load_post(self, post_url):
-        """لود کردن پست اینستاگرام"""
-        print(f"📄 لود کردن پست: {post_url}")
+        print(f"📄 Loading post: {post_url}")
         
         try:
             # رفتن به URL پست
@@ -305,7 +330,7 @@ class InstagramScraper:
                 for error_selector in error_selectors:
                     error_elements = self.driver.find_elements(By.XPATH, error_selector)
                     if error_elements:
-                        print("❌ صفحه در دسترس نیست یا پست وجود ندارد")
+                        print("❌ Page not accessible or post does not exist")
                         return False
             except:
                 pass
@@ -326,14 +351,14 @@ class InstagramScraper:
                 try:
                     element = wait.until(EC.presence_of_element_located((selector_type, selector_value)))
                     if element:
-                        print(f"✅ پست لود شد با سلکتور: {selector_value}")
+                        print(f"✅ Post loaded with selector: {selector_value}")
                         post_loaded = True
                         break
                 except:
                     continue
             
             if not post_loaded:
-                print("❌ پست لود نشد - تلاش مجدد...")
+                print("❌ Post not loaded - retrying...")
                 # تلاش مجدد با رفرش صفحه
                 self.driver.refresh()
                 time.sleep(5)
@@ -342,14 +367,14 @@ class InstagramScraper:
                     try:
                         element = wait.until(EC.presence_of_element_located((selector_type, selector_value)))
                         if element:
-                            print(f"✅ پست در تلاش دوم لود شد با سلکتور: {selector_value}")
+                            print(f"✅ Post loaded on second attempt with selector: {selector_value}")
                             post_loaded = True
                             break
                     except:
                         continue
             
             if not post_loaded:
-                print("❌ پست پس از تلاش مجدد نیز لود نشد")
+                print("❌ Post failed to load after retry")
                 return False
             
             # انتظار اضافی برای لود کامل محتوا
@@ -370,325 +395,261 @@ class InstagramScraper:
                     try:
                         elements = self.driver.find_elements(By.XPATH, indicator)
                         if elements:
-                            print(f"✅ بخش کامنت‌ها شناسایی شد")
+                            print(f"✅ Comments section detected")
                             comments_section_found = True
                             break
                     except:
                         continue
                 
                 if not comments_section_found:
-                    print("⚠️ بخش کامنت‌ها شناسایی نشد - ممکن است پست کامنتی نداشته باشد")
+                    print("⚠️ Comments section not detected — the post may have no comments")
                 
             except Exception as e:
-                print(f"⚠️ خطا در بررسی بخش کامنت‌ها: {e}")
+                print(f"⚠️ Error checking comments section: {e}")
             
-            print("✅ پست با موفقیت لود شد")
+            print("✅ Post loaded successfully")
             return True
             
         except Exception as e:
-            print(f"❌ خطا در لود پست: {str(e)}")
+            print(f"❌ Error loading post: {str(e)}")
             return False
     
     def scroll_comments(self):
-        """اسکرول کردن برای لود کامنت‌ها"""
-        print(f"📜 شروع اسکرول کامنت‌ها ({SCROLL_COUNT} بار)...")
+        """Scroll to load comments inside the comments box only"""
+        print(f"📜 Starting comment scroll ({SCROLL_COUNT} times)...")
         
         try:
-            # ابتدا کمی منتظر می‌مانیم تا صفحه کاملاً لود شود
+            # Give the DOM a moment to settle
             time.sleep(1)
-            
-            # پیدا کردن بخش کامنت‌ها با سلکتورهای مختلف
-            comment_section_selectors = [
-                # سلکتورهای CSS بهبود یافته
-                "div[role='dialog'] section",
-                "article section",
-                "main section", 
-                "section[style*='overflow']",
-                "div[style*='overflow'] section",
-                "div[style*='height'] section",
-                "section div[style*='overflow']",
-                "section",
-                # سلکتورهای XPath بهبود یافته
-                "//div[@role='dialog']//section",
-                "//article//section[last()]",  # آخرین section در article
-                "//main//section[last()]",
-                "//section[contains(@style, 'overflow')]",
-                "//div[contains(@style, 'overflow')]//section",
-                "//section[.//div[contains(@aria-label, 'Comment')]]",  # section که شامل کامنت است
-                "//section[.//span[contains(text(), 'View all')]]",  # section که شامل "View all" است
-                "//div[contains(@style, 'overflow-y')]//section",
-                "//div[contains(@style, 'max-height')]//section",
-                "//section//div[contains(@style, 'overflow')]",
-                "//div[@role='dialog']//div[contains(@style, 'overflow')]",
-                "//article//div[contains(@style, 'overflow')]",
-                "//div[contains(@style, 'overflow') and .//span[contains(text(), ' ')]]"  # div با overflow که شامل کامنت است
+
+            # Try to locate elements that reliably live inside comment items
+            marker_selectors = [
+                "//span[text()='Reply']",
+                "//span[text()='See translation']",
+                "//time[@datetime]",
+                "//a[contains(@href, '/liked_by/')]/span",
+                "//ul//li//span[@dir='auto']",
             ]
-            
-            comment_section = None
-            successful_selector = None
-            
-            for selector in comment_section_selectors:
+
+            marker_elem = None
+            for selector in marker_selectors:
                 try:
-                    if selector.startswith('//'):
-                        # XPath selector
-                        elements = self.driver.find_elements(By.XPATH, selector)
-                    else:
-                        # CSS selector
-                        elements = self.driver.find_elements(By.CSS_SELECTOR, selector)
-                    
-                    if elements:
-                        # انتخاب آخرین element که معمولاً بخش کامنت‌هاست
-                        comment_section = elements[-1]
-                        successful_selector = selector
-                        print(f"✅ بخش کامنت‌ها پیدا شد با selector: {selector}")
+                    elems = self.driver.find_elements(By.XPATH, selector)
+                    if elems:
+                        # Keep the first one as a reference into the comments tree
+                        marker_elem = elems[0]
                         break
-                except Exception as e:
+                except Exception:
                     continue
-            
-            # بررسی اینکه آیا بخش کامنت‌ها قابل اسکرول است
+
             scrollable_section = None
-            if comment_section:
+            if marker_elem:
                 try:
-                    # بررسی اینکه آیا این section قابل اسکرول است
-                    scroll_height = self.driver.execute_script("return arguments[0].scrollHeight;", comment_section)
-                    client_height = self.driver.execute_script("return arguments[0].clientHeight;", comment_section)
-                    
-                    if scroll_height > client_height:
-                        scrollable_section = comment_section
-                        print(f"✅ بخش کامنت‌ها قابل اسکرول است (ارتفاع: {scroll_height}, نمایش: {client_height})")
+                    # Find the nearest scrollable ancestor of the marker element (i.e., the comments box)
+                    scrollable_section = self.driver.execute_script(
+                        """
+                        var el = arguments[0];
+                        for (var i = 0; i < 15 && el; i++) {
+                            var style = window.getComputedStyle(el);
+                            var sh = el.scrollHeight || 0;
+                            var ch = el.clientHeight || 0;
+                            if ((sh > ch + 10) && (style.overflowY === 'auto' || style.overflowY === 'scroll' || style.overflowY === 'overlay')) {
+                                return el;
+                            }
+                            el = el.parentElement;
+                        }
+                        return null;
+                        """,
+                        marker_elem,
+                    )
+                    if scrollable_section:
+                        try:
+                            scroll_dims = self.driver.execute_script(
+                                "return [arguments[0].scrollHeight, arguments[0].clientHeight];",
+                                scrollable_section,
+                            )
+                            print(
+                                f"✅ Scrollable comments container found (height: {scroll_dims[0]}, client: {scroll_dims[1]})"
+                            )
+                        except Exception:
+                            print("✅ Scrollable comments container found")
                     else:
-                        print(f"⚠️ بخش کامنت‌ها قابل اسکرول نیست، جستجوی والد...")
-                        # جستجو در والدین برای پیدا کردن بخش قابل اسکرول
-                        parent = comment_section
-                        for _ in range(3):  # بررسی 3 سطح والد
-                            try:
-                                parent = parent.find_element(By.XPATH, "..")
-                                parent_scroll_height = self.driver.execute_script("return arguments[0].scrollHeight;", parent)
-                                parent_client_height = self.driver.execute_script("return arguments[0].clientHeight;", parent)
-                                
-                                if parent_scroll_height > parent_client_height:
-                                    scrollable_section = parent
-                                    print(f"✅ والد قابل اسکرول پیدا شد (ارتفاع: {parent_scroll_height}, نمایش: {parent_client_height})")
-                                    break
-                            except:
-                                break
+                        print(
+                            "⚠️ No dedicated scrollable comments container detected; using scrollIntoView on comment elements"
+                        )
                 except Exception as e:
-                    print(f"⚠️ خطا در بررسی قابلیت اسکرول: {e}")
-            
-            # اگر بخش قابل اسکرول پیدا نشد، اسکرول عمومی انجام می‌دهیم
-            if not scrollable_section:
-                print("⚠️ بخش کامنت‌های قابل اسکرول پیدا نشد، اسکرول عمومی انجام می‌شود")
-                for i in range(SCROLL_COUNT):
-                    # اسکرول عمومی صفحه
-                    self.driver.execute_script("window.scrollBy(0, 400);")
-                    time.sleep(SCROLL_DELAY)
-                    
-                    # تلاش برای کلیک روی دکمه‌های "Load more"
-                    self._try_click_load_more()
-                    
-                    print(f"📜 اسکرول عمومی {i+1}/{SCROLL_COUNT}")
-                return
-            
-            # اسکرول در بخش کامنت‌ها
-            print(f"🎯 شروع اسکرول در بخش کامنت‌ها...")
-            
+                    print(f"⚠️ Error locating scrollable container: {e}")
+
+            print("🎯 Scrolling inside comments container...")
             for i in range(SCROLL_COUNT):
                 try:
-                    # اسکرول در بخش کامنت‌ها
-                    current_scroll_top = self.driver.execute_script("return arguments[0].scrollTop;", scrollable_section)
-                    self.driver.execute_script("arguments[0].scrollTop += 400;", scrollable_section)
-                    new_scroll_top = self.driver.execute_script("return arguments[0].scrollTop;", scrollable_section)
-                    
-                    # بررسی اینکه آیا اسکرول انجام شده
-                    if new_scroll_top == current_scroll_top:
-                        print(f"⚠️ اسکرول {i+1}: به انتهای محتوا رسیدیم")
-                        # تلاش برای کلیک روی دکمه‌های "Load more"
-                        if self._try_click_load_more():
-                            time.sleep(0.5)  # انتظار برای لود محتوای جدید
-                        else:
-                            # اگر دکمه‌ای پیدا نشد، اسکرول عمومی انجام می‌دهیم
-                            self.driver.execute_script("window.scrollBy(0, 300);")
-                    else:
-                        print(f"✅ اسکرول {i+1}: از {current_scroll_top} به {new_scroll_top}")
-                    
-                    # تلاش برای کلیک روی دکمه‌های "Load more"
-                    self._try_click_load_more()
-                    
+                    # If we have a scrollable container, scroll it directly
+                    if scrollable_section:
+                        self.driver.execute_script(
+                            "arguments[0].scrollTop = arguments[0].scrollTop + 600;",
+                            scrollable_section,
+                        )
+
+                    # Always bring the last-known comment-ish element into view
+                    # This triggers scrolling of the nearest scrollable ancestor (i.e., the comments box)
+                    last_elem = None
+                    last_candidates = []
+                    for selector in marker_selectors:
+                        try:
+                            found = self.driver.find_elements(By.XPATH, selector)
+                            if found:
+                                # Append only a few of the last ones to keep it light
+                                last_candidates.extend(found[-5:])
+                        except Exception:
+                            pass
+                    if last_candidates:
+                        last_elem = last_candidates[-1]
+                        try:
+                            self.driver.execute_script(
+                                "arguments[0].scrollIntoView({behavior: 'auto', block: 'end', inline: 'nearest'});",
+                                last_elem,
+                            )
+                        except Exception:
+                            pass
+
                     time.sleep(SCROLL_DELAY)
-                    print(f"📜 اسکرول کامنت‌ها {i+1}/{SCROLL_COUNT}")
-                    
+                    print(f"📜 Comments scroll {i+1}/{SCROLL_COUNT}")
                 except Exception as e:
-                    print(f"⚠️ خطا در اسکرول {i+1}: {e}")
-                    # در صورت خطا، اسکرول عمومی انجام می‌دهیم
-                    self.driver.execute_script("window.scrollBy(0, 300);")
+                    print(f"⚠️ Error on scroll {i+1}: {e}")
                     time.sleep(SCROLL_DELAY)
-            
-            print("✅ اسکرول کامنت‌ها تمام شد")
-            
+
+            print("✅ Comments scrolling finished")
         except Exception as e:
-            print(f"❌ خطا در اسکرول کامنت‌ها: {e}")
-            # در صورت خطای کلی، اسکرول عمومی انجام می‌دهیم
-            print("🔄 انجام اسکرول عمومی به دلیل خطا...")
+            print(f"❌ Error scrolling comments: {e}")
+            print("🔄 Performing general scroll due to error...")
             for i in range(SCROLL_COUNT):
                 self.driver.execute_script("window.scrollBy(0, 400);")
                 time.sleep(SCROLL_DELAY)
-                print(f"📜 اسکرول عمومی (خطا) {i+1}/{SCROLL_COUNT}")
-    
-    def _try_click_load_more(self):
-        """تلاش برای کلیک روی دکمه‌های Load more"""
-        load_more_selectors = [
-            "//button[contains(text(), 'Load more comments')]",
-            "//button[contains(text(), 'View more comments')]", 
-            "//button[contains(text(), 'Show more comments')]",
-            "//span[contains(text(), 'Load more comments')]",
-            "//span[contains(text(), 'View more comments')]",
-            "//div[contains(text(), 'Load more comments')]",
-            "//button[contains(@aria-label, 'Load more comments')]",
-            "//div[@role='button'][contains(text(), 'Load more')]",
-            "//button[contains(text(), 'View all')]",
-            "//span[contains(text(), 'View all')]"
-        ]
+                print(f"📜 General scroll (fallback) {i+1}/{SCROLL_COUNT}")
+
         
-        for selector in load_more_selectors:
-            try:
-                load_more_buttons = self.driver.find_elements(By.XPATH, selector)
-                for button in load_more_buttons:
-                    if button.is_displayed() and button.is_enabled():
-                        # اسکرول به element قبل از کلیک
-                        self.driver.execute_script("arguments[0].scrollIntoView(true);", button)
-                        time.sleep(0.2)
-                        button.click()
-                        print(f"🔄 کلیک روی دکمه: {selector}")
-                        return True
-            except Exception as e:
-                continue
-        
-        return False
-    
     def extract_comments(self):
         """استخراج کامنت‌ها از صفحه"""
-        print("📝 استخراج کامنت‌ها...")
-        
+        print("📝 Extracting comments...")
         try:
-            # انتظار برای لود شدن کامنت‌ها
             print("Waiting for comments to load...")
-            
-            # انتظار برای عناصر کامنت با WebDriverWait
             wait = WebDriverWait(self.driver, 5)
-            
-            # سلکتورهای مختلف برای کامنت‌ها - بهبود یافته
             comment_selectors = [
-                "//div[@role='button']//span[contains(text(), ' ')]",
-                "//article//span[@dir='auto']",
-                "//ul//li//span[string-length(text()) > 5]",
-                "//div[contains(@class, 'comment')]//span",
-                "//span[contains(text(), ' ') and string-length(text()) > 5]",
-                "//div//span[string-length(text()) > 10 and contains(text(), ' ')]",
-                "//li//div//span[string-length(text()) > 5]",
-                "//section//span[string-length(text()) > 10]",
-                "//div[@role='dialog']//span[contains(text(), ' ')]",
-                "//article//div//span[string-length(text()) > 8]",
-                "//span[@dir='auto' and string-length(text()) > 5]",
-                "//div[contains(@style, 'overflow')]//span[contains(text(), ' ')]"
+                "//div[contains(@class, 'x9f619')]//span",
+                "//ul//li//span[@dir='auto']",
+                "//div[@role='button']//span[@dir='auto']",
+                "//span[@dir='auto'][contains(text(), ' ')]",
+                "//div[contains(@class, 'comment')]//span"
             ]
-            
             comments = []
-            
             for selector in comment_selectors:
                 try:
-                    print(f"Trying selector: {selector}")
                     comment_elements = self.driver.find_elements(By.XPATH, selector)
-                    print(f"Found {len(comment_elements)} elements")
-                    
-                    if len(comment_elements) > 10:  # اگر کامنت‌های زیادی پیدا شد
-                        for element in comment_elements[:100]:  # محدود کردن به 100 کامنت اول
+                    if len(comment_elements) > 10:
+                        for element in comment_elements[:500]:
                             try:
                                 comment_text = element.text.strip()
-                                
-                                # فیلتر کامنت‌های مناسب
-                                if (comment_text and 
-                                    len(comment_text) > 5 and 
-                                    not comment_text.startswith('http') and
-                                    ' ' in comment_text):
-                                    
-                                    # جستجو برای نام کاربری
+                                if (comment_text and len(comment_text) > 2 and not comment_text.lower().startswith('http') and not comment_text.endswith(' likes') and not comment_text.endswith(' like') and comment_text not in ("Reply",) and ' ' in comment_text and comment_text != 'See translation'):
                                     username = "Unknown"
                                     try:
-                                        # جستجو در parent elements برای username
-                                        parent = element.find_element(By.XPATH, "./ancestor::div[1]")
-                                        username_elem = parent.find_element(By.XPATH, ".//a[contains(@href, '/')]")
-                                        username = username_elem.text.strip()
-                                    except:
+                                        username_elem = element.find_element(By.XPATH, "./ancestor::div[1]//a[contains(@href, '/') and not(contains(@href, '/p/'))]")
+                                        username = username_elem.text.strip() or username
+                                    except Exception:
                                         try:
-                                            # روش دیگر برای پیدا کردن username
-                                            username_elem = element.find_element(By.XPATH, "./preceding::a[contains(@href, '/')][1]")
-                                            username = username_elem.text.strip()
-                                        except:
+                                            username_elem = element.find_element(By.XPATH, "./preceding::a[contains(@href, '/') and not(contains(@href, '/p/'))][1]")
+                                            username = username_elem.text.strip() or username
+                                        except Exception:
                                             pass
-                                    
-                                    # جستجو برای زمان با سلکتورهای مختلف
                                     comment_time = "Unknown"
-                                    time_selectors = [
-                                        "./ancestor::div[1]//time",
-                                        "./ancestor::div[2]//time", 
-                                        "./ancestor::div[3]//time",
-                                        "./ancestor::li[1]//time",
-                                        "./ancestor::article[1]//time",
-                                        "./following::time[1]",
-                                        "./preceding::time[1]",
-                                        "./ancestor::*[1]//time",
-                                        ".//time",
-                                        "./parent::*//time"
-                                    ]
-                                    
-                                    for time_selector in time_selectors:
+                                    for time_selector in ("./ancestor::div[1]//time", "./ancestor::li[1]//time", "./following::time[1]", "./preceding::time[1]"):
                                         try:
                                             time_elem = element.find_element(By.XPATH, time_selector)
-                                            comment_time = time_elem.get_attribute('datetime') or time_elem.get_attribute('title') or time_elem.text
+                                            comment_time = time_elem.get_attribute('datetime') or time_elem.get_attribute('title') or time_elem.text or comment_time
                                             if comment_time and comment_time != "Unknown":
                                                 break
-                                        except:
+                                        except Exception:
                                             continue
-                                    
-                                    comments.append({
-                                        'username': username,
-                                        'comment': comment_text,
-                                        'time': comment_time
-                                    })
-                                    
-                            except Exception as e:
+                                    if comment_time == "Unknown":
+                                        continue
+                                    comments.append({'username': username, 'comment': comment_text, 'time': comment_time})
+                            except Exception:
                                 continue
-                        
                         if comments:
-                            break  # اگر کامنت پیدا شد، از حلقه خارج شو
-                            
-                except Exception as e:
-                    print(f"Error with selector {selector}: {e}")
+                            break
+                except Exception:
                     continue
-            
-            # حذف کامنت‌های تکراری
+
+            # اگر با Selenium چیزی پیدا نشد، از BeautifulSoup استفاده می‌کنیم
+            if not comments:
+                print("🔁 Using fallback method (BeautifulSoup)")
+                page_html = self.driver.page_source
+                comments = self._parse_comments_from_html(page_html)
+
+            # حذف تکراری‌ها
             unique_comments = []
-            seen_comments = set()
-            
-            for comment in comments:
-                comment_key = f"{comment['username']}_{comment['comment'][:50]}"
-                if comment_key not in seen_comments:
-                    seen_comments.add(comment_key)
-                    unique_comments.append(comment)
-            
+            seen = set()
+            for c in comments:
+                key = f"{c.get('username','')}_{c.get('comment','')[:80]}_{c.get('time','')}"
+                if key not in seen and c.get('username') and c.get('comment'):
+                    seen.add(key)
+                    unique_comments.append(c)
             self.comments_data = unique_comments
-            print(f"✅ {len(unique_comments)} کامنت استخراج شد")
-            
+            print(f"✅ Extracted {len(unique_comments)} comments")
             return len(unique_comments) > 0
-            
         except Exception as e:
-            print(f"❌ خطا در استخراج کامنت‌ها: {str(e)}")
+            print(f"❌ Error extracting comments: {e}")
             return False
-    
+
+    def _parse_comments_from_html(self, html):
+        """Extract comments using BeautifulSoup (fallback)"""
+        soup = BeautifulSoup(html, 'lxml')
+        results = []
+        # ناحیه دیالوگ/پست
+        containers = soup.select('div[role="dialog"], article, main')
+        scope = containers[0] if containers else soup
+        # پیدا کردن همه نام‌کاربری‌ها
+        for a in scope.select('a.notranslate, a._a6hd, a[href^="/"]'):
+            href = a.get('href', '')
+            if not href.startswith('/'):
+                continue
+            if href.startswith('/p/') or href.startswith('/explore'):
+                continue
+            username = a.get_text(strip=True)
+            if not username or ' ' in username:
+                continue
+            # پیدا کردن بلوک والد
+            block = a
+            for _ in range(6):
+                if block and block.name in ('div','li','section'):
+                    break
+                block = block.parent
+            # زمان
+            time_tag = None
+            if block:
+                time_tag = block.find('time') or a.find_next('time')
+            comment_time = ''
+            if time_tag:
+                comment_time = time_tag.get('datetime') or time_tag.get('title') or time_tag.get_text(strip=True)
+            # متن کامنت: نزدیک‌ترین span با dir="auto" بعد از نام‌کاربری
+            comment_text = ''
+            candidate = a.find_next('span')
+            limit_steps = 0
+            while candidate and limit_steps < 10:
+                txt = candidate.get_text(" ", strip=True)
+                if txt and txt.lower() not in ("reply","see translation") and not txt.endswith(' like') and not txt.endswith(' likes') and len(txt) > 1:
+                    # از هشتگ‌ها صرف‌نظر نمی‌کنیم، فقط لینک‌های خالی را رد می‌کنیم
+                    comment_text = txt
+                    break
+                candidate = candidate.find_next('span')
+                limit_steps += 1
+            if username and comment_text and comment_time:
+                results.append({'username': username, 'comment': comment_text, 'time': comment_time})
+        return results
+
     def save_to_excel(self, filename=None):
         """ذخیره کامنت‌ها در فایل Excel"""
         if not self.comments_data:
-            print("❌ هیچ کامنتی برای ذخیره وجود ندارد")
+            print("❌ No comments to save")
             return False
         
         try:
@@ -706,13 +667,13 @@ class InstagramScraper:
             # ذخیره در Excel
             df.to_excel(filename, index=False)
             
-            print(f"✅ کامنت‌ها در فایل {filename} ذخیره شدند")
-            print(f"📊 تعداد کامنت‌های ذخیره شده: {len(self.comments_data)}")
+            print(f"✅ Comments saved to file {filename}")
+            print(f"📊 Number of comments saved: {len(self.comments_data)}")
             
             return True
             
         except Exception as e:
-            print(f"❌ خطا در ذخیره فایل Excel: {str(e)}")
+            print(f"❌ Error saving Excel file: {str(e)}")
             return False
     
     def save_html(self, filename=None):
@@ -727,112 +688,57 @@ class InstagramScraper:
             with open(filename, 'w', encoding='utf-8') as f:
                 f.write(self.driver.page_source)
             
-            print(f"✅ HTML صفحه در {filename} ذخیره شد")
+            print(f"✅ Page HTML saved to {filename}")
             return True
             
         except Exception as e:
-            print(f"❌ خطا در ذخیره HTML: {str(e)}")
+            print(f"❌ Error saving HTML: {str(e)}")
             return False
     
     def close(self):
         """بستن WebDriver"""
         if self.driver:
             self.driver.quit()
-            print("🔒 WebDriver بسته شد")
+            print("🔒 WebDriver closed")
+
 
 def main():
-    """تابع اصلی برنامه"""
-    print("🚀 شروع استخراج کامنت‌های اینستاگرام")
+    print("🚀 Starting Instagram comments extraction")
     print("="*50)
-    
+
     scraper = InstagramScraper()
-    
     try:
-        # راه‌اندازی WebDriver
-        print("🔧 راه‌اندازی درایور...")
+        print("🔧 Setting up WebDriver...")
         if not scraper.setup_driver():
-            print("❌ راه‌اندازی درایور ناموفق")
-            return False
-        
-        # لاگین
-        print("🔐 شروع فرآیند لاگین...")
-        login_success = scraper.login()
-        if not login_success:
-            print("❌ لاگین ناموفق - اسکریپت متوقف می‌شود")
-            print("💡 لطفاً اطلاعات لاگین را در config.py بررسی کنید")
-            return False
-        
-        print("✅ لاگین موفقیت‌آمیز بود")
-        
-        # انتظار اضافی پس از لاگین
-        print("⏳ انتظار پس از لاگین...")
-        time.sleep(3)
-        
-        # لود پست
-        print("📱 شروع لود پست...")
+            print(" WebDriver setup failed")
+            return
+
+        print("🔐 Logging in...")
+        if not scraper.login():
+            print(" Login failed. If Instagram shows a security challenge, complete it and retry.")
+            return
+
+        print(" Loading post URL from config...")
         if not scraper.load_post(POST_URL):
-            print("❌ لود پست ناموفق")
-            print("💡 لطفاً URL پست را در config.py بررسی کنید")
-            return False
-        
-        print("✅ پست با موفقیت لود شد")
-        
-        # ذخیره HTML قبل از اسکرول برای بررسی
-        print("💾 ذخیره HTML صفحه...")
-        scraper.save_html()
-        
-        # اسکرول کامنت‌ها
-        print("📜 شروع اسکرول برای لود کامنت‌ها...")
+            print(" Failed to load the post page")
+            return
+
+        print(f" Scrolling comments {SCROLL_COUNT} times...")
         scraper.scroll_comments()
-        
-        # انتظار اضافی پس از اسکرول
-        print("⏳ انتظار پس از اسکرول...")
-        time.sleep(3)
-        
-        # استخراج کامنت‌ها
-        print("🔍 شروع استخراج کامنت‌ها...")
+
+        print(" Extracting comments...")
         if not scraper.extract_comments():
-            print("❌ استخراج کامنت‌ها ناموفق")
-            print("💡 ممکن است:")
-            print("   - پست کامنتی نداشته باشد")
-            print("   - کامنت‌ها محدود شده باشند")
-            print("   - نیاز به تنظیم بیشتر سلکتورها باشد")
-            return False
-        
-        # ذخیره در Excel
-        print("💾 ذخیره کامنت‌ها در فایل اکسل...")
-        if not scraper.save_to_excel():
-            return False
-        
-        print("="*50)
-        print("✅ فرآیند استخراج کامنت‌ها با موفقیت تکمیل شد")
-        
-        # نمایش نمونه کامنت‌ها
-        if scraper.comments_data:
-            print("\n📝 نمونه کامنت‌های استخراج شده:")
-            for i, comment in enumerate(scraper.comments_data[:5]):
-                print(f"{i+1}. {comment['username']}: {comment['comment'][:50]}...")
-                if comment['time']:
-                    print(f"   زمان: {comment['time']}")
-                print()
-        
-        return True
-        
-    except KeyboardInterrupt:
-        print("\n⚠️ عملیات توسط کاربر متوقف شد")
-        return False
+            print(" No comments extracted")
+        else:
+            if not scraper.save_to_excel():
+                print(" Could not save Excel file")
+
     except Exception as e:
-        print(f"❌ خطای کلی: {str(e)}")
-        import traceback
-        print("📋 جزئیات خطا:")
-        traceback.print_exc()
-        return False
-        
+        print(f" Unexpected error in main: {e}")
     finally:
-        print("🔚 بستن درایور...")
+        print(" Closing WebDriver...")
         scraper.close()
-        print("✅ عملیات تمام شد")
+
 
 if __name__ == "__main__":
-    success = main()
-    sys.exit(0 if success else 1)
+    main()

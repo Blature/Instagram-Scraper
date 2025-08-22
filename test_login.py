@@ -26,38 +26,38 @@ def test_manual_login():
     driver = webdriver.Chrome(service=service, options=chrome_options)
     
     try:
-        print("🌐 رفتن به صفحه اینستاگرام...")
+        print("🌐 Going to Instagram page...")
         driver.get("https://www.instagram.com/accounts/login/")
         
-        print("⏳ انتظار 30 ثانیه برای لاگین دستی...")
-        print(f"📝 نام کاربری: {USERNAME}")
-        print(f"🔐 رمز عبور: {PASSWORD}")
-        print("\n🔴 لطفاً به صورت دستی لاگین کنید و سپس Enter را فشار دهید...")
+        print("⏳ Waiting 30 seconds for manual login...")
+        print(f"📝 Username: {USERNAME}")
+        print(f"🔐 Password: {PASSWORD}")
+        print("\n🔴 Please log in manually and then press Enter...")
         
         input("\nپس از لاگین موفق، Enter را فشار دهید...")
         
         # بررسی URL فعلی
         current_url = driver.current_url
-        print(f"\n🔍 URL فعلی: {current_url}")
+        print(f"\n🔍 Current URL: {current_url}")
         
         if "accounts/login" not in current_url:
-            print("✅ لاگین موفقیت‌آمیز!")
+            print("✅ Login successful!")
             
             # تست رفتن به پست
-            print("\n🔗 تست رفتن به پست...")
+            print("\n🔗 Testing navigation to post...")
             test_url = "https://www.instagram.com/p/DMusRt4AklD/"
             driver.get(test_url)
             time.sleep(5)
             
-            print(f"🔍 URL پست: {driver.current_url}")
+            print(f"🔍 Post URL: {driver.current_url}")
             
             # بررسی وجود کامنت‌ها
             try:
                 comments = driver.find_elements(By.XPATH, "//span[contains(text(), ' ') and string-length(text()) > 5]")
-                print(f"📝 تعداد کامنت‌های پیدا شده: {len(comments)}")
+                print(f"📝 Number of comments found: {len(comments)}")
                 
                 if len(comments) > 0:
-                    print("\n📋 نمونه کامنت‌ها:")
+                    print("\n📋 Sample comments:")
                     for i, comment in enumerate(comments[:5]):
                         try:
                             text = comment.text.strip()
@@ -66,22 +66,22 @@ def test_manual_login():
                         except:
                             continue
                 else:
-                    print("⚠️ هیچ کامنتی پیدا نشد")
+                    print("⚠️ No comments found")
                     
             except Exception as e:
-                print(f"❌ خطا در پیدا کردن کامنت‌ها: {e}")
+                print(f"❌ Error finding comments: {e}")
                 
         else:
-            print("❌ لاگین ناموفق")
+            print("❌ Login unsuccessful")
             
-        print("\n⏳ انتظار 10 ثانیه قبل از بستن...")
+        print("\n⏳ Waiting 10 seconds before closing...")
         time.sleep(10)
         
     except Exception as e:
-        print(f"❌ خطا: {e}")
+        print(f"❌ Error: {e}")
     finally:
         driver.quit()
-        print("🔒 مرورگر بسته شد")
+        print("🔒 Browser closed")
 
 if __name__ == "__main__":
     test_manual_login()

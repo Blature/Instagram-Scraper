@@ -9,13 +9,13 @@ def check_latest_excel():
     
     output_dir = "output"
     if not os.path.exists(output_dir):
-        print("❌ پوشه output وجود ندارد")
+        print("❌ Output folder does not exist")
         return
     
     # پیدا کردن آخرین فایل اکسل
     excel_files = [f for f in os.listdir(output_dir) if f.endswith('.xlsx')]
     if not excel_files:
-        print("❌ هیچ فایل اکسلی پیدا نشد")
+        print("❌ No Excel files found")
         return
     
     # مرتب کردن بر اساس زمان تولید
@@ -23,50 +23,50 @@ def check_latest_excel():
     latest_file = excel_files[0]
     file_path = os.path.join(output_dir, latest_file)
     
-    print(f"📁 بررسی فایل: {latest_file}")
-    print(f"📍 مسیر: {file_path}")
+    print(f"📁 Checking file: {latest_file}")
+    print(f"📍 Path: {file_path}")
     
     try:
         # خواندن فایل اکسل
         df = pd.read_excel(file_path)
         
-        print(f"\n📊 اطلاعات کلی:")
-        print(f"   تعداد ردیف‌ها: {len(df)}")
-        print(f"   تعداد ستون‌ها: {len(df.columns)}")
-        print(f"   نام ستون‌ها: {list(df.columns)}")
+        print(f"\n📊 General information:")
+        print(f"   Number of rows: {len(df)}")
+        print(f"   Number of columns: {len(df.columns)}")
+        print(f"   Column names: {list(df.columns)}")
         
-        print(f"\n📋 نمونه داده‌ها (5 ردیف اول):")
+        print(f"\n📋 Sample data (first 5 rows):")
         print(df.head().to_string(index=False))
         
-        print(f"\n🔍 بررسی ستون زمان:")
+        print(f"\n🔍 Timestamp column check:")
         if 'timestamp' in df.columns:
-            print(f"   تعداد زمان‌های معتبر: {df['timestamp'].notna().sum()}")
-            print(f"   تعداد زمان‌های نامعلوم: {df['timestamp'].isna().sum()}")
+            print(f"   Valid timestamps count: {df['timestamp'].notna().sum()}")
+            print(f"   Unknown timestamps count: {df['timestamp'].isna().sum()}")
             
             # نمونه زمان‌های معتبر
             valid_times = df[df['timestamp'].notna()]['timestamp'].head(3)
             if len(valid_times) > 0:
-                print(f"   نمونه زمان‌های معتبر:")
+                print(f"   Sample valid timestamps:")
                 for i, time in enumerate(valid_times, 1):
                     print(f"     {i}. {time}")
         
-        print(f"\n📝 بررسی ستون کامنت:")
+        print(f"\n📝 Comment column check:")
         if 'comment' in df.columns:
-            print(f"   تعداد کامنت‌های معتبر: {df['comment'].notna().sum()}")
-            print(f"   تعداد کامنت‌های خالی: {df['comment'].isna().sum()}")
+            print(f"   Valid comments count: {df['comment'].notna().sum()}")
+            print(f"   Empty comments count: {df['comment'].isna().sum()}")
             
             # نمونه کامنت‌ها
             valid_comments = df[df['comment'].notna()]['comment'].head(3)
             if len(valid_comments) > 0:
-                print(f"   نمونه کامنت‌ها:")
+                print(f"   Sample comments:")
                 for i, comment in enumerate(valid_comments, 1):
                     comment_text = str(comment)[:100] + "..." if len(str(comment)) > 100 else str(comment)
                     print(f"     {i}. {comment_text}")
         
-        print(f"\n✅ بررسی فایل اکسل تکمیل شد")
+        print(f"\n✅ Excel file check completed")
         
     except Exception as e:
-        print(f"❌ خطا در خواندن فایل: {e}")
+        print(f"❌ Error reading file: {e}")
         import traceback
         traceback.print_exc()
 

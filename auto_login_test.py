@@ -44,74 +44,74 @@ def test_direct_login():
     driver = None
     
     try:
-        print("🚀 راه‌اندازی درایور...")
+        print("🚀 Setting up driver...")
         driver = setup_driver()
         
-        print("🌐 رفتن مستقیماً به صفحه لاگین...")
+        print("🌐 Going directly to login page...")
         driver.get("https://www.instagram.com/accounts/login/")
         
-        print("⏳ انتظار برای لود صفحه...")
+        print("⏳ Waiting for page to load...")
         time.sleep(2)
         
-        print("🔍 پیدا کردن فیلدهای لاگین...")
+        print("🔍 Finding login fields...")
         wait = WebDriverWait(driver, 8)
         
         # پیدا کردن فیلد نام کاربری
         username_field = wait.until(EC.presence_of_element_located((By.NAME, "username")))
-        print("✅ فیلد نام کاربری پیدا شد")
+        print("✅ Username field found")
         
         # پیدا کردن فیلد رمز عبور
         password_field = driver.find_element(By.NAME, "password")
-        print("✅ فیلد رمز عبور پیدا شد")
+        print("✅ Password field found")
         
         # تایپ اطلاعات
-        print("⌨️ تایپ نام کاربری...")
+        print("⌨️ Typing username...")
         human_like_type(username_field, USERNAME)
         time.sleep(0.3)
         
-        print("🔐 تایپ رمز عبور...")
+        print("🔐 Typing password...")
         human_like_type(password_field, PASSWORD)
         time.sleep(0.3)
         
         # پیدا کردن و کلیک دکمه ورود
-        print("🔍 پیدا کردن دکمه ورود...")
+        print("🔍 Finding login button...")
         submit_button = driver.find_element(By.XPATH, "//button[@type='submit']")
-        print("✅ دکمه ورود پیدا شد")
+        print("✅ Login button found")
         
-        print("🔄 کلیک روی دکمه ورود...")
+        print("🔄 Clicking login button...")
         # استفاده از JavaScript برای کلیک
         driver.execute_script("arguments[0].click();", submit_button)
         
         # انتظار برای پردازش
-        print("⏳ انتظار برای پردازش لاگین...")
+        print("⏳ Waiting for login processing...")
         time.sleep(3)
         
         # بررسی نتیجه
         current_url = driver.current_url
-        print(f"🔍 URL فعلی: {current_url}")
+        print(f"🔍 Current URL: {current_url}")
         
         if "accounts/login" not in current_url:
-            print("✅ لاگین موفقیت‌آمیز!")
+            print("✅ Login successful!")
             
             # بررسی صفحات تأیید
             if "challenge" in current_url or "two_factor" in current_url:
-                print("⚠️ نیاز به تأیید دو مرحله‌ای")
-                print("💡 لطفاً کد تأیید را وارد کنید...")
+                print("⚠️ Two-factor authentication required")
+                print("💡 Please enter the verification code...")
                 time.sleep(10)  # انتظار برای تأیید دستی
                 current_url = driver.current_url
-                print(f"🔍 URL بعد از تأیید: {current_url}")
+                print(f"🔍 URL after verification: {current_url}")
             
             # تست رفتن به پست
-            print("\n🔗 تست رفتن به پست...")
+            print("\n🔗 Testing navigation to post...")
             test_url = "https://www.instagram.com/p/DMusRt4AklD/"
             driver.get(test_url)
             time.sleep(3)
             
-            print(f"🔍 URL پست: {driver.current_url}")
+            print(f"🔍 Post URL: {driver.current_url}")
             
             # بررسی وجود کامنت‌ها
             try:
-                print("🔍 جستجوی کامنت‌ها...")
+                print("🔍 Searching for comments...")
                 
                 # اسکرول کمی پایین برای لود کامنت‌ها
                 driver.execute_script("window.scrollTo(0, 800);")
@@ -129,12 +129,12 @@ def test_direct_login():
                 all_comments = []
                 for i, selector in enumerate(comment_selectors):
                     try:
-                        print(f"🔍 تست سلکتور {i+1}: {selector[:50]}...")
+                        print(f"🔍 Testing selector {i+1}: {selector[:50]}...")
                         comments = driver.find_elements(By.XPATH, selector)
-                        print(f"   پیدا شد: {len(comments)} عنصر")
+                        print(f"   Found: {len(comments)} elements")
                         all_comments.extend(comments)
                     except Exception as e:
-                        print(f"   خطا: {e}")
+                        print(f"   Error: {e}")
                         continue
                 
                 # فیلتر کردن کامنت‌های معتبر
@@ -152,48 +152,48 @@ def test_direct_login():
                     except:
                         continue
                 
-                print(f"\n📝 تعداد کامنت‌های معتبر: {len(valid_comments)}")
+                print(f"\n📝 Valid comments count: {len(valid_comments)}")
                 
                 if len(valid_comments) > 0:
-                    print("\n📋 نمونه کامنت‌ها:")
+                    print("\n📋 Sample comments:")
                     for i, text in enumerate(valid_comments[:10]):
                         print(f"{i+1}. {text[:100]}...")
                     
-                    print("\n✅ تست موفقیت‌آمیز! کامنت‌ها قابل دسترسی هستند.")
+                    print("\n✅ Test successful! Comments are accessible.")
                     return True
                 else:
-                    print("⚠️ هیچ کامنت معتبری پیدا نشد")
+                    print("⚠️ No valid comments found")
                     
                     # تست اضافی: ذخیره HTML صفحه
                     with open('page_source.html', 'w', encoding='utf-8') as f:
                         f.write(driver.page_source)
-                    print("💾 HTML صفحه در page_source.html ذخیره شد")
+                    print("💾 Page HTML saved in page_source.html")
                     
             except Exception as e:
-                print(f"❌ خطا در پیدا کردن کامنت‌ها: {e}")
+                print(f"❌ Error finding comments: {e}")
                 
         else:
-            print("❌ لاگین ناموفق")
+            print("❌ Login unsuccessful")
             
             # بررسی پیام‌های خطا
             try:
                 error_elements = driver.find_elements(By.XPATH, "//div[contains(@class, 'error') or contains(text(), 'incorrect') or contains(text(), 'wrong')]")
                 for error in error_elements:
-                    print(f"⚠️ پیام خطا: {error.text}")
+                    print(f"⚠️ Error message: {error.text}")
             except:
                 pass
                 
-        print("\n⏳ انتظار 2 ثانیه قبل از بستن...")
+        print("\n⏳ Waiting 2 seconds before closing...")
         time.sleep(2)
         
     except Exception as e:
-        print(f"❌ خطا: {e}")
+        print(f"❌ Error: {e}")
         import traceback
         traceback.print_exc()
     finally:
         if driver:
             driver.quit()
-            print("🔒 مرورگر بسته شد")
+            print("🔒 Browser closed")
 
 if __name__ == "__main__":
     test_direct_login()
