@@ -1,30 +1,65 @@
 import os
+from pathlib import Path
+
+try:
+    from dotenv import load_dotenv
+except Exception:
+    # dotenv may not be installed yet; code can still read process env
+    load_dotenv = None
+
+# Load .env from project directory (same folder as this config.py)
+_ENV_PATH = Path(__file__).resolve().parent / ".env"
+if load_dotenv is not None:
+    load_dotenv(dotenv_path=_ENV_PATH)
+
+
+def _get_bool(name: str, default: bool) -> bool:
+    val = os.getenv(name)
+    if val is None:
+        return default
+    return str(val).strip().lower() in {"1", "true", "yes", "y", "on"}
+
+
+def _get_int(name: str, default: int) -> int:
+    val = os.getenv(name)
+    try:
+        return int(val) if val is not None else default
+    except Exception:
+        return default
+
+
+def _get_float(name: str, default: float) -> float:
+    val = os.getenv(name)
+    try:
+        return float(val) if val is not None else default
+    except Exception:
+        return default
+
 
 # Instagram login credentials
-USERNAME = "ho3yn.golchin"
-PASSWORD = "h09167750275"
+USERNAME = os.getenv("USERNAME", "")
+PASSWORD = os.getenv("PASSWORD", "")
 
 # Target Instagram post URL
-POST_URL = "https://www.instagram.com/p/DMusRt4AklD/"
+POST_URL = os.getenv("POST_URL", "")
 
 # Scrolling and wait settings
-SCROLL_COUNT = 200         # Used when SCROLL_UNTIL_END is False
-SCROLL_DELAY = 0.7         # Delay between scrolls in seconds (restored)
-WAIT_TIME = 1              # General wait time for elements (restored)
+SCROLL_COUNT = _get_int("SCROLL_COUNT", 200)
+SCROLL_DELAY = _get_float("SCROLL_DELAY", 0.7)
+WAIT_TIME = _get_int("WAIT_TIME", 1)
 
 # Filtering options
-HIDE_REPLIES = True        # Hide reply threads (only top-level comments)
-DROP_UNKNOWN_USERS = True  # Exclude comments where username cannot be determined
-FILTER_TIME_TOKENS = True  # Exclude stray time tokens like "3w", "2d" misread as comments
+HIDE_REPLIES = _get_bool("HIDE_REPLIES", True)
+DROP_UNKNOWN_USERS = _get_bool("DROP_UNKNOWN_USERS", True)
+FILTER_TIME_TOKENS = _get_bool("FILTER_TIME_TOKENS", True)
 
 # Adaptive scrolling settings
-SCROLL_UNTIL_END = True    # If True, scroll until no further progress is detected
-MAX_SCROLL_LOOPS = 800     # Safety cap to prevent infinite loops
-NO_PROGRESS_LIMIT = 5      # Stop after this many consecutive loops with no progress
+SCROLL_UNTIL_END = _get_bool("SCROLL_UNTIL_END", True)
+MAX_SCROLL_LOOPS = _get_int("MAX_SCROLL_LOOPS", 800)
+NO_PROGRESS_LIMIT = _get_int("NO_PROGRESS_LIMIT", 5)
 
-# YouTube API settings (no secrets in code)
+# YouTube API settings
 YT_API_KEY = os.getenv("YT_API_KEY", "")
-# Default sample video URL can be overridden in env via YT_VIDEO_URL if needed
-YT_VIDEO_URL = os.getenv("YT_VIDEO_URL", "https://www.youtube.com/watch?v=pe_ejTiIcSs&ab_channel=MrBeast")
-YT_INCLUDE_REPLIES = True  # Collect both top-level comments and replies
-YT_PAGE_SIZE = 100         # Max page size for YouTube API (up to 100)
+YT_VIDEO_URL = os.getenv("YT_VIDEO_URL", "")
+YT_INCLUDE_REPLIES = _get_bool("YT_INCLUDE_REPLIES", True)
+YT_PAGE_SIZE = _get_int("YT_PAGE_SIZE", 100)

@@ -81,14 +81,14 @@ class InstagramScraper:
         print("🔐 Starting login process...")
         
         try:
-            # رفتن به صفحه لاگین
+            # Navigate to the login page
             self.driver.get("https://www.instagram.com/accounts/login/")
             
-            # انتظار برای لود شدن صفحه
+            # Wait for the page to load
             wait = WebDriverWait(self.driver, 8)
             time.sleep(2)
             
-            # پیدا کردن فیلد نام کاربری با روش‌های مختلف
+            # Find the username field using multiple strategies
             username_field = None
             username_selectors = [
                 (By.NAME, "username"),
@@ -113,13 +113,13 @@ class InstagramScraper:
                 print("❌ Username field not found")
                 return False
             
-            # پاک کردن فیلد و وارد کردن نام کاربری
+            # Clear the field and enter the username
             username_field.clear()
             time.sleep(0.3)
             username_field.send_keys(USERNAME)
             time.sleep(0.3)
             
-            # پیدا کردن فیلد رمز عبور
+            # Find the password field
             password_field = None
             password_selectors = [
                 (By.NAME, "password"),
@@ -141,13 +141,13 @@ class InstagramScraper:
                 print("❌ Password field not found")
                 return False
             
-            # پاک کردن فیلد و وارد کردن رمز عبور
+            # Clear the field and enter the password
             password_field.clear()
             time.sleep(0.3)
             password_field.send_keys(PASSWORD)
             time.sleep(0.3)
             
-            # پیدا کردن و کلیک روی دکمه ورود
+            # Find and click the login button
             login_button = None
             login_selectors = [
                 (By.XPATH, "//button[@type='submit']"),
@@ -170,9 +170,9 @@ class InstagramScraper:
                 print("❌ Login button not found")
                 return False
             
-            # کلیک روی دکمه ورود با روش‌های مختلف
+            # Click the login button using multiple methods
             try:
-                # ابتدا تلاش با کلیک JavaScript
+                # First try a JavaScript click
                 WebDriverWait(self.driver, 3).until(
                     EC.element_to_be_clickable((By.XPATH, "//button[@type='submit']"))
                 )
@@ -180,39 +180,39 @@ class InstagramScraper:
                 print("🔄 Logging in... (JavaScript click)")
             except Exception as e1:
                 try:
-                    # اگر کلیک معمولی کار نکرد، از JavaScript استفاده می‌کنیم
+                    # If a regular click fails, use JavaScript
                     self.driver.execute_script("arguments[0].click();", login_button)
                     print("🔄 Logging in... (JavaScript click)")
                 except Exception as e2:
                     try:
-                        # تلاش با اسکرول به element و سپس کلیک
+                        # Try scrolling to the element and then clicking
                         self.driver.execute_script("arguments[0].scrollIntoView(true);", login_button)
                         time.sleep(0.3)
                         login_button.click()
                         print("🔄 Logging in... (scroll + click)")
                     except Exception as e3:
                         try:
-                            # تلاش با فشردن Enter روی فیلد رمز عبور
+                            # Try pressing Enter on the password field
                             password_field.send_keys(Keys.RETURN)
                             print("🔄 Logging in... (Enter key)")
                         except Exception as e4:
                             print(f"❌ All click methods failed: {e4}")
                             return False
             
-            # انتظار برای ورود و بررسی موفقیت
+            # Wait for login and verify success
             time.sleep(15)
             
-            # بررسی‌های مختلف برای تأیید ورود موفق
+            # Multiple checks to confirm successful login
             current_url = self.driver.current_url
             page_source = self.driver.page_source.lower()
             
             print(f"🔍 Current URL: {current_url}")
             
-            # علائم ورود موفق
+            # Success indicators
             success_indicators = [
                 "instagram.com" in current_url and "login" not in current_url,
                 "instagram.com" in current_url and "accounts/login" not in current_url,
-                "challenge" in current_url,  # صفحه تأیید دو مرحله‌ای
+                "challenge" in current_url,  # two-factor verification page
                 "two_factor" in current_url,
                 "home" in current_url,
                 "feed" in current_url,
@@ -220,7 +220,7 @@ class InstagramScraper:
                 "instagram.com/" == current_url.replace("https://", "").replace("http://", "")
             ]
             
-            # علائم ورود ناموفق
+            # Failure indicators
             failure_indicators = [
                 "sorry, your password was incorrect" in page_source,
                 "the username you entered doesn't belong" in page_source,
@@ -229,7 +229,7 @@ class InstagramScraper:
                 "accounts/login" in current_url and ("error" in page_source or "incorrect" in page_source)
             ]
             
-            # بررسی وجود پیام‌های خطا در صفحه
+            # Check for error messages on the page
             error_messages = [
                 "sorry, your password was incorrect",
                 "the username you entered doesn't belong",
@@ -247,19 +247,19 @@ class InstagramScraper:
             if any(success_indicators):
                 print("✅ Login successful")
                 
-                # اگر صفحه challenge است، منتظر می‌مانیم
+                # If on the challenge page, wait
                 if "challenge" in current_url or "two_factor" in current_url:
                     print("⚠️ Two-factor verification required - please verify manually")
-                    time.sleep(8)  # زمان بیشتر برای تأیید دستی
+                    time.sleep(8)  # extra time for manual verification
                     
-                    # بررسی مجدد URL پس از تأیید
+                    # Recheck the URL after verification
                     current_url = self.driver.current_url
                     if "challenge" in current_url or "two_factor" in current_url:
                         print("⚠️ Still on verification page - continuing")
                 
-                # رد کردن پیام‌های اضافی (اگر وجود داشته باشد)
+                # Dismiss extra prompts (if any)
                 try:
-                    # "Save Your Login Info" را رد کن
+                    # Dismiss "Save Your Login Info"
                     not_now_button = WebDriverWait(self.driver, 2).until(
                         EC.element_to_be_clickable((By.XPATH, "//button[contains(text(), 'Not Now')]"))
                     )
@@ -269,7 +269,7 @@ class InstagramScraper:
                     pass
                 
                 try:
-                    # "Turn on Notifications" را رد کن
+                    # Dismiss "Turn on Notifications"
                     not_now_button = WebDriverWait(self.driver, 2).until(
                         EC.element_to_be_clickable((By.XPATH, "//button[contains(text(), 'Not Now')]"))
                     )
@@ -278,19 +278,19 @@ class InstagramScraper:
                 except:
                     pass
                 
-                # رفتن به صفحه اصلی اینستاگرام
+                # Go to the Instagram home page
                 self.driver.get("https://www.instagram.com/")
                 time.sleep(1)
                 
                 return True
             else:
                 print(f"⚠️ Unknown status - Current URL: {current_url}")
-                # اگر در صفحه لاگین نیستیم، احتمالاً ورود موفق بوده
+                # If we left the login page, login likely succeeded
                 if "accounts/login" not in current_url:
                     print("✅ Login likely successful (left the login page)")
                     return True
                     
-                # انتظار اضافی برای موارد خاص
+                # Extra wait for edge cases
                 print("⏳ Extra wait to re-check status...")
                 time.sleep(2)
                 current_url = self.driver.current_url
@@ -308,16 +308,16 @@ class InstagramScraper:
         print(f"📄 Loading post: {post_url}")
         
         try:
-            # رفتن به URL پست
+            # Navigate to the post URL
             self.driver.get(post_url)
             
-            # انتظار برای لود شدن صفحه
+            # Wait for the page to load
             time.sleep(2)
             
-            # انتظار برای لود شدن پست با چندین سلکتور
+            # Wait for the post to load using multiple selectors
             wait = WebDriverWait(self.driver, 8)
             
-            # بررسی وجود پیام خطا ابتدا
+            # First, check for error messages
             try:
                 error_selectors = [
                     "//span[contains(text(), 'Sorry, this page')]",
@@ -335,7 +335,7 @@ class InstagramScraper:
             except:
                 pass
             
-            # سلکتورهای مختلف برای تشخیص لود شدن پست
+            # Various selectors to detect the post has loaded
             post_selectors = [
                 (By.TAG_NAME, "article"),
                 (By.CSS_SELECTOR, "article[role='presentation']"),
@@ -359,7 +359,7 @@ class InstagramScraper:
             
             if not post_loaded:
                 print("❌ Post not loaded - retrying...")
-                # تلاش مجدد با رفرش صفحه
+                # Retry by refreshing the page
                 self.driver.refresh()
                 time.sleep(5)
                 
@@ -377,10 +377,10 @@ class InstagramScraper:
                 print("❌ Post failed to load after retry")
                 return False
             
-            # انتظار اضافی برای لود کامل محتوا
+            # Additional wait for full content load
             time.sleep(5)
             
-            # بررسی وجود بخش کامنت‌ها
+            # Check for the presence of the comments section
             try:
                 comment_indicators = [
                     "//section//div[contains(@aria-label, 'Comment')]",
@@ -698,8 +698,7 @@ class InstagramScraper:
 
         
     def extract_comments(self):
-        """استخراج کامنت‌ها از صفحه"""
-        print("📝 Extracting comments...")
+        """Extract comments from the page"""
         try:
             print("Waiting for comments to load...")
             wait = WebDriverWait(self.driver, 5)
@@ -893,27 +892,26 @@ class InstagramScraper:
         return results
 
     def save_to_excel(self, filename=None):
-        """ذخیره کامنت‌ها در فایل Excel"""
+        """Save comments to an Excel file"""
         if not self.comments_data:
             print("❌ No comments to save")
             return False
         
         try:
-            # ایجاد پوشه output اگر وجود ندارد
-            # مسیر پوشه خروجی را نسبت به مسیر فایل اسکریپت تنظیم می‌کنیم
+
             base_dir = os.path.dirname(os.path.abspath(__file__))
             output_dir = os.path.join(base_dir, 'output')
             os.makedirs(output_dir, exist_ok=True)
             
-            # تولید نام فایل
+
             if not filename:
                 timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
                 filename = os.path.join(output_dir, f"instagram_comments_{timestamp}.xlsx")
             
-            # تبدیل به DataFrame
+
             df = pd.DataFrame(self.comments_data)
             
-            # ذخیره در Excel
+
             df.to_excel(filename, index=False)
             
             print(f"✅ Comments saved to file {filename}")
@@ -926,9 +924,9 @@ class InstagramScraper:
             return False
     
     def save_html(self, filename=None):
-        """ذخیره HTML صفحه برای بررسی بیشتر"""
+        """Save page HTML for further inspection"""
         try:
-            # مسیر پوشه خروجی را نسبت به مسیر فایل اسکریپت تنظیم می‌کنیم
+
             base_dir = os.path.dirname(os.path.abspath(__file__))
             output_dir = os.path.join(base_dir, 'output')
             os.makedirs(output_dir, exist_ok=True)
@@ -948,7 +946,7 @@ class InstagramScraper:
             return False
     
     def close(self):
-        """بستن WebDriver"""
+        """Close the WebDriver"""
         if self.driver:
             self.driver.quit()
             print("🔒 WebDriver closed")
